@@ -1,0 +1,10 @@
+bin/
+obj/
+dist/
+data/
+TestResults/
+*.user
+.vs/
+
+# The repo root ignores AGENTS.md (upstream's choice). HostAgent's agent docs are part of the project, so keep them.
+!AGENTS.md

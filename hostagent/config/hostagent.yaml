@@ -1,0 +1,39 @@
+# HostAgent configuration. Plain YAML, hot-reloaded: save the file and the agent picks it up.
+# Every key is optional; anything missing falls back to the default shown here.
+
+http:
+  # Loopback only. Nothing on the network can reach the agent until remote access is added on purpose.
+  listen: "http://127.0.0.1:47800"
+
+state:
+  # How often to re-check the cheap signals (input idle, game processes, stream hooks).
+  checkSeconds: 5
+  # No keyboard/mouse input for this long = the PC counts as Idle.
+  idleAfterSeconds: 600
+
+telemetry:
+  # Seconds between sensor reads, per state. 0 = don't read sensors at all in that state.
+  intervalSeconds:
+    Streaming: 5
+    LocalGaming: 30
+    LocalUse: 30
+    Idle: 15
+  # Raw samples are kept this long, then only 1-minute averages remain.
+  rawRetentionHours: 24
+  minuteRetentionDays: 90
+
+games:
+  # Steam libraries are found automatically. Add other folders whose .exe files count as games.
+  extraGameFolders: []
+  # Executables never treated as games, even inside a game folder (launchers, crash reporters).
+  ignoreExecutables:
+    - steam.exe
+    - steamwebhelper.exe
+    - steamerrorreporter.exe
+    - steamerrorreporter64.exe
+    - UnityCrashHandler64.exe
+    - CrashReportClient.exe
+
+vibepollo:
+  # Process name of the stream host. If it isn't running, any "stream active" flag is cleared.
+  processName: "sunshine"

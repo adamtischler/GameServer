@@ -1,0 +1,14 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Pure logic: config, state rules, energy math, storage, hook parsing, API DTOs.
+       No Windows APIs here, so everything in this project is unit-testable. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="YamlDotNet" Version="18.1.1" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HostAgent.Core/HostAgent.Core.csproj" />
+    <Project Path="src/HostAgent/HostAgent.csproj" />
+    <Project Path="src/hostctl/hostctl.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HostAgent.Tests/HostAgent.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HostAgent</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>HostAgent</h1>
+    <div id="state-pill" class="pill">…</div>
+    <div id="state-detail" class="muted"></div>
+    <div class="spacer"></div>
+    <div id="updated" class="muted"></div>
+  </header>
+
+  <main>
+    <section class="tiles">
+      <div class="tile"><div class="label">CPU power</div><div class="value" id="cpu-w">–</div><div class="sub" id="cpu-sub"></div></div>
+      <div class="tile"><div class="label">GPU power</div><div class="value" id="gpu-w">–</div><div class="sub" id="gpu-sub"></div></div>
+      <div class="tile"><div class="label">CPU + GPU</div><div class="value" id="total-w">–</div><div class="sub">not whole-system; add a smart plug for that</div></div>
+      <div class="tile"><div class="label">Stream</div><div class="value small" id="stream">–</div><div class="sub" id="stream-sub"></div></div>
+      <div class="tile"><div class="label">HostAgent itself</div><div class="value small" id="self">–</div><div class="sub" id="self-sub"></div></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Power</h2>
+        <div class="range" role="group" aria-label="Time range">
+          <button data-min="60" class="active">1 h</button>
+          <button data-min="360">6 h</button>
+          <button data-min="1440">24 h</button>
+          <button data-min="10080">7 d</button>
+        </div>
+      </div>
+      <svg id="chart" viewBox="0 0 1000 260" preserveAspectRatio="none" role="img" aria-label="CPU and GPU power over time"></svg>
+      <div class="legend">
+        <span><i class="sw cpu"></i>CPU W</span>
+        <span><i class="sw gpu"></i>GPU W</span>
+        <span class="muted">Band under the chart: state (<b class="t-Streaming">Streaming</b> · <b class="t-LocalGaming">Local gaming</b> · <b class="t-LocalUse">Local use</b> · <b class="t-Idle">Idle</b>)</span>
+      </div>
+    </section>
+
+    <div class="grid2">
+      <section class="card">
+        <h2>Energy by day <span class="muted">(CPU + GPU, kWh)</span></h2>
+        <table id="energy"><thead><tr><th>Day</th><th>Streaming</th><th>Local gaming</th><th>Local use</th><th>Idle</th><th>Total</th></tr></thead><tbody></tbody></table>
+      </section>
+      <section class="card">
+        <h2>Stream sessions</h2>
+        <table id="sessions"><thead><tr><th>Started</th><th>Client</th><th>App</th><th>Mode</th><th>Length</th><th>Wh</th></tr></thead><tbody></tbody></table>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>State changes</h2>
+      <table id="changes"><thead><tr><th>When</th><th>State</th><th>Why</th></tr></thead><tbody></tbody></table>
+    </section>
+
+    <footer class="muted" id="footer"></footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
