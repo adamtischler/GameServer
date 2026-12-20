@@ -241,7 +241,7 @@ namespace VibepolloInstaller {
         || _showInstallUsbIpTransportOption;
       var useCompactUpdateLayout = !BuildFlavor.IsUninstallOnly && _installedProduct != null && !showInstallOptions;
       var displayVersion = GetTargetVersionText();
-      Title = (BuildFlavor.IsUninstallOnly ? "Vibepollo Uninstaller v" : "Vibepollo Installer v") + displayVersion;
+      Title = (BuildFlavor.IsUninstallOnly ? "GameServer Uninstaller v" : "GameServer Installer v") + displayVersion;
       // WorkArea and WPF window dimensions are both device-independent units.
       // Keep the initial window on screen even with a large display scale.
       var workArea = SystemParameters.WorkArea;
@@ -518,7 +518,7 @@ namespace VibepolloInstaller {
       installStack.Children.Add(_installLocationTitleText);
 
       _installLocationHintText = new TextBlock {
-        Text = "Choose where Vibepollo will be installed. The default is recommended.",
+        Text = "Choose where GameServer will be installed. The default is recommended.",
         FontSize = 12.5,
         Foreground = new SolidColorBrush(Color.FromRgb(209, 222, 241)),
         Margin = new Thickness(0, 0, 0, 10),
@@ -541,7 +541,7 @@ namespace VibepolloInstaller {
         Foreground = new SolidColorBrush(Color.FromRgb(245, 249, 255)),
         BorderBrush = new SolidColorBrush(Color.FromRgb(96, 111, 171)),
         CaretBrush = new SolidColorBrush(Color.FromRgb(245, 249, 255)),
-        ToolTip = "Used when installing or updating Vibepollo"
+        ToolTip = "Used when installing or updating GameServer"
       };
       _installPathGrid.Children.Add(_installPathTextBox);
 
@@ -586,10 +586,10 @@ namespace VibepolloInstaller {
         HorizontalAlignment = HorizontalAlignment.Left,
         VerticalContentAlignment = VerticalAlignment.Center,
         Margin = new Thickness(0, 0, 0, 8),
-        ToolTip = "Choose which bundled virtual display driver Vibepollo uses. The Vibepollo Display Driver is the recommended default."
+        ToolTip = "Choose which bundled virtual display driver GameServer uses. The GameServer Display Driver is the recommended default."
       };
       _virtualDisplayDriverComboBox.Items.Add(new ComboBoxItem {
-        Content = "Vibepollo Display Driver (recommended)"
+        Content = "GameServer Display Driver (recommended)"
       });
       _virtualDisplayDriverComboBox.Items.Add(new ComboBoxItem {
         Content = "SudoVDA (legacy)"
@@ -597,7 +597,7 @@ namespace VibepolloInstaller {
       _virtualDisplayDriverComboBox.SelectedIndex = _useSudoVdaSelectedInConfig ? 1 : 0;
 
       var installVirtualDisplayHintText = new TextBlock {
-        Text = "The Vibepollo Display Driver is installed and selected by default for virtual displays. Pick SudoVDA (legacy) only if you need to keep using the previous driver.",
+        Text = "The GameServer Display Driver is installed and selected by default for virtual displays. Pick SudoVDA (legacy) only if you need to keep using the previous driver.",
         FontSize = 12,
         Foreground = new SolidColorBrush(Color.FromRgb(190, 208, 236)),
         TextWrapping = TextWrapping.Wrap
@@ -627,7 +627,7 @@ namespace VibepolloInstaller {
       });
 
       tipsStack.Children.Add(new TextBlock {
-        Text = "You can install or upgrade Vibepollo while actively streaming. Optional driver changes may require a Windows restart. "
+        Text = "You can install or upgrade GameServer while actively streaming. Optional driver changes may require a Windows restart. "
           + "After you click Install or Upgrade, the current streaming session will end, then you can usually "
           + "start streaming again after about 1–2 minutes without issues.",
         FontSize = 12.5,
@@ -706,7 +706,7 @@ namespace VibepolloInstaller {
         Margin = new Thickness(0, 0, 0, 6)
       });
       _virtualGamepadDriverCheckBox = new CheckBox {
-        Content = "Install Vibepollo virtual gamepad driver",
+        Content = "Install GameServer virtual gamepad driver",
         FontSize = 13,
         Foreground = new SolidColorBrush(Color.FromRgb(232, 239, 253)),
         IsChecked = _driverSelections.GamepadEnabled,
@@ -717,7 +717,7 @@ namespace VibepolloInstaller {
       _virtualGamepadDriverCheckBox.Unchecked += (sender, e) => _driverSelections.SelectGamepad(false);
       gamepadStack.Children.Add(_virtualGamepadDriverCheckBox);
       gamepadStack.Children.Add(new TextBlock {
-        Text = "Enable this to install or update Vibepollo's bundled virtual gamepad driver.",
+        Text = "Enable this to install or update GameServer's bundled virtual gamepad driver.",
         FontSize = 12,
         Foreground = new SolidColorBrush(Color.FromRgb(190, 208, 236)),
         TextWrapping = TextWrapping.Wrap
@@ -767,7 +767,7 @@ namespace VibepolloInstaller {
         Text = "Presents the streamed controller to Windows games as a wired USB DualSense with an audio endpoint for waveform haptics. Requires a compatible Moonlight client. "
           + "Installs the Microsoft-signed usbip-win2 driver; Windows may require a restart. "
           + "USB devices may briefly reconnect during installation. "
-          + "This shared driver remains installed when Vibepollo is uninstalled.",
+          + "This shared driver remains installed when GameServer is uninstalled.",
         FontSize = 12,
         Foreground = new SolidColorBrush(Color.FromRgb(190, 208, 236)),
         TextWrapping = TextWrapping.Wrap
@@ -866,7 +866,7 @@ namespace VibepolloInstaller {
       buttonRow.Children.Add(_continueButton);
 
       _uninstallButton = new Button {
-        Content = "Uninstall Vibepollo",
+        Content = "Uninstall GameServer",
         Height = 40,
         MinWidth = 152,
         Margin = new Thickness(8, 4, 0, 0),
@@ -917,13 +917,13 @@ namespace VibepolloInstaller {
       ApplyFlatButtonTemplate(_closeButton, 8);
       buttonRow.Children.Add(_closeButton);
 
-      _continueButton.Content = BuildFlavor.IsUninstallOnly ? "Uninstall Vibepollo" : BuildInstallButtonLabel();
+      _continueButton.Content = BuildFlavor.IsUninstallOnly ? "Uninstall GameServer" : BuildInstallButtonLabel();
       if (_uninstallUiRequested && _installedProduct == null) {
         SetStatus(
-          "Vibepollo is not installed.",
+          "GameServer is not installed.",
           BuildFlavor.IsUninstallOnly
             ? "No uninstall action is required."
-            : "Uninstall is unavailable. Choose Install Vibepollo to continue.",
+            : "Uninstall is unavailable. Choose Install GameServer to continue.",
           _statusNormalBrush);
       } else {
         SetStatus("Ready.", string.Empty, _statusNormalBrush);
@@ -1015,7 +1015,7 @@ namespace VibepolloInstaller {
       // installed app or temporary generic taskbar identities while WPF loads.
       ShellIdentity.TryApplyInstallerWindowIdentity(
         new WindowInteropHelper(this).Handle,
-        BuildFlavor.IsUninstallOnly ? "Vibepollo Uninstaller" : "Vibepollo Installer"
+        BuildFlavor.IsUninstallOnly ? "GameServer Uninstaller" : "GameServer Installer"
       );
     }
 
@@ -1126,7 +1126,7 @@ namespace VibepolloInstaller {
         currentPath = _preferredInstallDirectory;
       }
 
-      var selectedPath = ModernFolderPicker.TryPickFolder(this, "Select the Vibepollo install folder", currentPath);
+      var selectedPath = ModernFolderPicker.TryPickFolder(this, "Select the GameServer install folder", currentPath);
       if (!string.IsNullOrWhiteSpace(selectedPath)) {
         _installPathTextBox.Text = selectedPath;
       }
@@ -1142,8 +1142,8 @@ namespace VibepolloInstaller {
 
     private async void UninstallNowClicked(object sender, RoutedEventArgs e) {
       if (_installedProduct == null) {
-        SetStatus("Uninstall not started.", "No Vibepollo installation was found on this PC.", _statusNormalBrush);
-        await ShowOverlayInfoAsync("Nothing to uninstall", "Vibepollo is not currently installed on this PC.");
+        SetStatus("Uninstall not started.", "No GameServer installation was found on this PC.", _statusNormalBrush);
+        await ShowOverlayInfoAsync("Nothing to uninstall", "GameServer is not currently installed on this PC.");
         return;
       }
 
@@ -1174,7 +1174,7 @@ namespace VibepolloInstaller {
         var proceed = await ShowOverlayConfirmAsync(
           "Sunshine ecosystem detected",
           BuildVibeshineInstallWarning(vibeshineProduct),
-          "Continue with Vibepollo",
+          "Continue with GameServer",
           "Cancel",
           false);
         if (!proceed) {
@@ -1246,7 +1246,7 @@ namespace VibepolloInstaller {
           installVirtualGamepadDriver,
           installUsbIpTransport,
           false));
-      }, "Install", "Installing or updating Vibepollo...", "Vibepollo installation completed.");
+      }, "Install", "Installing or updating GameServer...", "GameServer installation completed.");
     }
 
     private bool ShouldInstallVirtualDisplayDriver() {
@@ -1263,8 +1263,8 @@ namespace VibepolloInstaller {
 
     private async Task RunUninstallFlow() {
       if (_installedProduct == null) {
-        SetStatus("Uninstall not started.", "No Vibepollo installation was found on this PC.", _statusNormalBrush);
-        await ShowOverlayInfoAsync("Nothing to uninstall", "Vibepollo is not currently installed on this PC.");
+        SetStatus("Uninstall not started.", "No GameServer installation was found on this PC.", _statusNormalBrush);
+        await ShowOverlayInfoAsync("Nothing to uninstall", "GameServer is not currently installed on this PC.");
         return;
       }
 
@@ -1281,8 +1281,8 @@ namespace VibepolloInstaller {
           uninstallOptions.Value.RemoveVirtualDisplayDriver,
           removeVirtualGamepadDriver: uninstallOptions.Value.RemoveVirtualGamepadDriver)),
         "Uninstall",
-        "Removing Vibepollo...",
-        "Vibepollo uninstall completed.");
+        "Removing GameServer...",
+        "GameServer uninstall completed.");
     }
 
     private async Task RunOperationAsync(Func<Task<InstallerResult>> actionFactory, string actionLabel, string inProgressText, string successText) {
@@ -1294,7 +1294,7 @@ namespace VibepolloInstaller {
         if (result.InstallDeferredForRestart) {
           ProcessExitCode = result.ExitCode;
           var detail = string.IsNullOrWhiteSpace(result.Message)
-            ? "Migration cleanup completed, but Windows must restart before the Vibepollo payload can be installed."
+            ? "Migration cleanup completed, but Windows must restart before the GameServer payload can be installed."
             : result.Message;
           if (!string.IsNullOrWhiteSpace(result.UserDetail)) {
             detail += "\n" + result.UserDetail;
@@ -1311,7 +1311,7 @@ namespace VibepolloInstaller {
             if (!string.IsNullOrWhiteSpace(result.UserDetail)) {
               warningDetail += "\n" + result.UserDetail;
             }
-            SetStatus("Vibepollo installation completed with warnings.", warningDetail, _statusWarningBrush);
+            SetStatus("GameServer installation completed with warnings.", warningDetail, _statusWarningBrush);
             await ShowInstallPartialSuccessDialogAsync(result);
             Close();
             return;
@@ -1340,10 +1340,10 @@ namespace VibepolloInstaller {
         if (result.Operation == InstallerOperation.Uninstall && result.ExitCode == 1605) {
           ProcessExitCode = 0;
           SetStatus(
-            "Vibepollo is not installed.",
+            "GameServer is not installed.",
             "Nothing needed to be removed.",
             _statusNormalBrush);
-          await ShowOverlayInfoAsync("Nothing to uninstall", "Vibepollo is not currently installed on this PC.");
+          await ShowOverlayInfoAsync("Nothing to uninstall", "GameServer is not currently installed on this PC.");
           return;
         }
 
@@ -1411,7 +1411,7 @@ namespace VibepolloInstaller {
 
       // Block UNC / network paths — Windows services cannot reliably run from network locations
       if (fullPath.StartsWith(@"\\", StringComparison.Ordinal)) {
-        throw new InvalidOperationException("Network paths (UNC) are not supported. Vibepollo runs as a Windows service and must be installed on a local drive.");
+        throw new InvalidOperationException("Network paths (UNC) are not supported. GameServer runs as a Windows service and must be installed on a local drive.");
       }
 
       // Verify the drive exists
@@ -1456,9 +1456,9 @@ namespace VibepolloInstaller {
         : string.Empty;
 
       return "Vibeshine" + versionSuffix + " was detected on this PC.\n\n"
-        + "Vibepollo does not carry over Vibeshine settings.\n"
+        + "GameServer does not carry over Vibeshine settings.\n"
         + "If you intend to stay in the Sunshine ecosystem, Vibeshine is recommended instead.\n\n"
-        + "If this is intentional, continue with Vibepollo.\n"
+        + "If this is intentional, continue with GameServer.\n"
         + "Continuing will uninstall Vibeshine before installation.";
     }
 
@@ -1468,7 +1468,7 @@ namespace VibepolloInstaller {
         : string.Empty;
 
       return "Apollo" + versionSuffix + " was detected on this PC.\n\n"
-        + "Vibepollo replaces Apollo and cannot be installed while Apollo is installed.\n"
+        + "GameServer replaces Apollo and cannot be installed while Apollo is installed.\n"
         + "Continuing will uninstall Apollo before installation.\n\n"
         + "Click Uninstall Apollo to proceed.";
     }
@@ -1482,7 +1482,7 @@ namespace VibepolloInstaller {
       }
 
       return "Legacy Sunshine" + versionSuffix + " was detected on this PC.\n\n"
-        + "Vibepollo replaces Sunshine. The bootstrapper will uninstall Sunshine first, then start the installation.\n"
+        + "GameServer replaces Sunshine. The bootstrapper will uninstall Sunshine first, then start the installation.\n"
         + "No settings will be lost during this migration.\n\n"
         + "Click Uninstall Sunshine to proceed.";
     }
@@ -1494,7 +1494,7 @@ namespace VibepolloInstaller {
       }
 
       return "Legacy Apollo" + versionSuffix + " was detected on this PC.\n\n"
-        + "Vibepollo replaces legacy Apollo and will automatically uninstall it first, then install Vibepollo.\n"
+        + "GameServer replaces legacy Apollo and will automatically uninstall it first, then install GameServer.\n"
         + "No settings will be carried over.\n\n"
         + "Click Uninstall Apollo to proceed.";
     }
@@ -1564,13 +1564,13 @@ namespace VibepolloInstaller {
     private string BuildInstallButtonLabel() {
       switch (GetInstallActionKind()) {
         case InstallActionKind.Install:
-          return "Install Vibepollo";
+          return "Install GameServer";
         case InstallActionKind.Upgrade:
-          return "Upgrade Vibepollo";
+          return "Upgrade GameServer";
         case InstallActionKind.Downgrade:
-          return "Downgrade Vibepollo";
+          return "Downgrade GameServer";
         default:
-          return "Reinstall Vibepollo";
+          return "Reinstall GameServer";
       }
     }
 
@@ -1606,7 +1606,7 @@ namespace VibepolloInstaller {
 
       await ShowOverlayAsync(
         "License",
-        "Vibepollo software license terms:",
+        "GameServer software license terms:",
         "Close",
         string.Empty,
         new SolidColorBrush(Color.FromRgb(99, 102, 241)),
@@ -1865,14 +1865,14 @@ namespace VibepolloInstaller {
         IsChecked = false
       };
       var removeGamepadDriverCheckBox = new CheckBox {
-        Content = "Also remove Vibepollo virtual gamepad driver package",
+        Content = "Also remove GameServer virtual gamepad driver package",
         FontSize = 13,
         Foreground = new SolidColorBrush(Color.FromRgb(226, 235, 250)),
         Margin = new Thickness(0, 0, 0, 8),
         IsChecked = false
       };
       var deleteFolderCheckBox = new CheckBox {
-        Content = "Factory reset (deletes Vibepollo settings, preserves user-added files)",
+        Content = "Factory reset (deletes GameServer settings, preserves user-added files)",
         FontSize = 13,
         Foreground = new SolidColorBrush(Color.FromRgb(226, 235, 250)),
         Margin = new Thickness(0, 0, 0, 0),
@@ -1880,12 +1880,12 @@ namespace VibepolloInstaller {
       };
 
       var message = "Choose what to remove during uninstall.\n\n"
-        + "Uninstall always removes the Vibepollo service, firewall rules, and MSI-installed program files. "
+        + "Uninstall always removes the GameServer service, firewall rules, and MSI-installed program files. "
         + "Files you added after installation are preserved. "
         + "The optional shared usbip-win2 driver remains installed for other applications.";
 
       var result = await ShowOverlayAsync(
-        "Uninstall Vibepollo",
+        "Uninstall GameServer",
         message,
         "Uninstall",
         "Cancel",
@@ -2036,7 +2036,7 @@ namespace VibepolloInstaller {
       var destination = "GitHub issue or Discord #vibeshine";
       var executionVersion = _bundleVersion.ToString(3);
       using (var writer = new StreamWriter(outputPath, false)) {
-        writer.WriteLine(BuildSupportSummary(destination, executionVersion, failureDetail, installResult, candidateLogs.Count, "Vibepollo install failure report", "Failure detail:"));
+        writer.WriteLine(BuildSupportSummary(destination, executionVersion, failureDetail, installResult, candidateLogs.Count, "GameServer install failure report", "Failure detail:"));
         writer.WriteLine();
 
         if (candidateLogs.Count == 0) {
@@ -2064,7 +2064,7 @@ namespace VibepolloInstaller {
       var destination = "GitHub issue or Discord #vibeshine";
       var executionVersion = _bundleVersion.ToString(3);
       using (var writer = new StreamWriter(outputPath, false)) {
-        writer.WriteLine(BuildSupportSummary(destination, executionVersion, warningDetail, installResult, candidateLogs.Count, "Vibepollo install warning report", "Warning detail:"));
+        writer.WriteLine(BuildSupportSummary(destination, executionVersion, warningDetail, installResult, candidateLogs.Count, "GameServer install warning report", "Warning detail:"));
         writer.WriteLine();
 
         if (candidateLogs.Count == 0) {
@@ -2169,7 +2169,7 @@ namespace VibepolloInstaller {
       string reportTitle,
       string detailLabel) {
       var lines = new List<string> {
-        string.IsNullOrWhiteSpace(reportTitle) ? "Vibepollo install support report" : reportTitle,
+        string.IsNullOrWhiteSpace(reportTitle) ? "GameServer install support report" : reportTitle,
         "Generated (UTC): " + DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss"),
         "Destination: " + destination,
         "Installer version: " + installerVersion,
@@ -2431,8 +2431,8 @@ namespace VibepolloInstaller {
 
     public static void WriteHelp() {
 #if UNINSTALL_ONLY
-      Console.WriteLine("Vibepollo Uninstaller");
-      Console.WriteLine("  Self-contained graphical uninstaller for Vibepollo.");
+      Console.WriteLine("GameServer Uninstaller");
+      Console.WriteLine("  Self-contained graphical uninstaller for GameServer.");
       Console.WriteLine();
       Console.WriteLine("Usage:");
       Console.WriteLine("  uninstall.exe          Launch graphical uninstall UI");
@@ -2445,7 +2445,7 @@ namespace VibepolloInstaller {
       Console.WriteLine("  uninstall.exe");
       Console.WriteLine("  uninstall.exe /quiet");
 #else
-      Console.WriteLine("Vibepollo Installer");
+      Console.WriteLine("GameServer Installer");
       Console.WriteLine("  Self-hosted game streaming server — stream your PC to any device.");
       Console.WriteLine();
       Console.WriteLine("Usage:");
@@ -2462,8 +2462,8 @@ namespace VibepolloInstaller {
       Console.WriteLine();
       Console.WriteLine("Supported MSI properties:");
       Console.WriteLine("  INSTALL_ROOT=<path>  Install to a custom directory (default: %ProgramFiles%\\Apollo)");
-      Console.WriteLine("  INSTALL_VIRTUAL_DISPLAY_DRIVER=0  Use SudoVDA instead of the default Vibepollo Display Driver");
-      Console.WriteLine("  INSTALL_VIRTUAL_GAMEPAD_DRIVER=0  Do not install the bundled Vibepollo virtual gamepad driver");
+      Console.WriteLine("  INSTALL_VIRTUAL_DISPLAY_DRIVER=0  Use SudoVDA instead of the default GameServer Display Driver");
+      Console.WriteLine("  INSTALL_VIRTUAL_GAMEPAD_DRIVER=0  Do not install the bundled GameServer virtual gamepad driver");
       Console.WriteLine("  INSTALL_USBIP_TRANSPORT=1  Install the optional signed USB/IP driver for DualSense USB waveform haptics");
       Console.WriteLine("                            Requires a compatible Moonlight client; shared driver is retained on uninstall");
       Console.WriteLine();
@@ -3132,7 +3132,7 @@ namespace VibepolloInstaller {
       if (string.Equals(trimmedDisplayName, "Vibeshine", StringComparison.OrdinalIgnoreCase)) {
         return InstalledProductKind.Vibeshine;
       }
-      if (string.Equals(trimmedDisplayName, "Vibepollo", StringComparison.OrdinalIgnoreCase)) {
+      if (string.Equals(trimmedDisplayName, "GameServer", StringComparison.OrdinalIgnoreCase)) {
         return InstalledProductKind.Vibepollo;
       }
       // Apollo is also a common prefix in unrelated software titles, so only
@@ -4022,7 +4022,7 @@ namespace VibepolloInstaller {
         return new InstallerResult {
           Operation = InstallerOperation.Uninstall,
           ExitCode = 0,
-          Message = "Legacy Sunshine uninstall entry is stale; continuing with Vibepollo installation."
+          Message = "Legacy Sunshine uninstall entry is stale; continuing with GameServer installation."
         };
       }
 
@@ -4136,7 +4136,7 @@ namespace VibepolloInstaller {
         return new InstallerResult {
           Operation = InstallerOperation.Uninstall,
           ExitCode = 0,
-          Message = "Legacy Apollo uninstall entry is stale; continuing with Vibepollo installation."
+          Message = "Legacy Apollo uninstall entry is stale; continuing with GameServer installation."
         };
       }
 
@@ -4336,7 +4336,7 @@ namespace VibepolloInstaller {
       return exitCode == 1603 && LogContainsMarker(logPath, MsiFirewallExceptionUninstallFailureLogMarker);
     }
 
-    private const string InstallerRecoveryDirectoryPrefix = "VibepolloInstallerRecovery_";
+    private const string InstallerRecoveryDirectoryPrefix = "GameServerInstallerRecovery_";
 
     // A retained recovery stash is only useful while the user is still acting
     // on the failure message that named it, so keep it for an hour and then let
@@ -4873,14 +4873,14 @@ namespace VibepolloInstaller {
         AppendInstallerLogMessage(
           failureResult.LogPath,
           "MSI registration repair was considered for " + (context ?? "install")
-          + ", but no validated Vibeshine/Vibepollo product registrations were found.");
+          + ", but no validated Vibeshine/GameServer product registrations were found.");
         return false;
       }
 
       AppendInstallerLogMessage(
         failureResult.LogPath,
         "Detected a recoverable previous MSI failure during " + (context ?? "install")
-        + " (exit code " + failureResult.ExitCode + "). Attempting guarded Vibeshine/Vibepollo MSI registration repair.");
+        + " (exit code " + failureResult.ExitCode + "). Attempting guarded Vibeshine/GameServer MSI registration repair.");
 
       TryStopRelatedServicesAndProcesses(failureResult.LogPath);
       var cleanupResult = CleanupMsiRegistrations(targets, failureResult.LogPath);
@@ -5106,7 +5106,7 @@ namespace VibepolloInstaller {
         var encoding = DetectTextFileEncodingForAppend(logPath);
         using (var writer = new StreamWriter(logPath, true, encoding)) {
           writer.WriteLine();
-          writer.Write("[Vibepollo Bootstrapper ");
+          writer.Write("[GameServer Bootstrapper ");
           writer.Write(DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss"));
           writer.Write(" UTC] ");
           writer.WriteLine(message);
@@ -6644,7 +6644,7 @@ namespace VibepolloInstaller {
     }
 
     private static string BuildCompetingProductUninstallFailureMessage(string uninstallMessage) {
-      var prefix = "Failed to uninstall Apollo, Vibepollo, or Sunshine before starting Vibepollo installation.";
+      var prefix = "Failed to uninstall Apollo, GameServer, or Sunshine before starting GameServer installation.";
       if (string.IsNullOrWhiteSpace(uninstallMessage)) {
         return prefix;
       }
@@ -6958,7 +6958,7 @@ namespace VibepolloInstaller {
         return new InstallerResult {
           Operation = InstallerOperation.Uninstall,
           ExitCode = 0,
-          Message = "No conflicting Apollo, Vibepollo, or Sunshine installation was found."
+          Message = "No conflicting Apollo, GameServer, or Sunshine installation was found."
         };
       }
 
@@ -7420,7 +7420,7 @@ namespace VibepolloInstaller {
         if (stream == null) {
           throw new InvalidOperationException(
             "No MSI payload was found. The installer may be corrupted.\n\n"
-            + "Try re-downloading the installer from the Vibepollo releases page, "
+            + "Try re-downloading the installer from the GameServer releases page, "
             + "or use the --msi option to specify a payload manually.");
         }
 
@@ -7467,21 +7467,21 @@ namespace VibepolloInstaller {
       if (IsProcessElevated()) {
         var programData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
         if (!string.IsNullOrWhiteSpace(programData)) {
-          return Path.Combine(programData, "Vibepollo", "InstallerCache");
+          return Path.Combine(programData, "GameServer", "InstallerCache");
         }
       }
 
-      return Path.Combine(Path.GetTempPath(), "VibepolloInstaller");
+      return Path.Combine(Path.GetTempPath(), "GameServerInstaller");
     }
 
     private static IEnumerable<string> GetEmbeddedMsiExtractRoots() {
       var roots = new List<string> {
-        Path.Combine(Path.GetTempPath(), "VibepolloInstaller")
+        Path.Combine(Path.GetTempPath(), "GameServerInstaller")
       };
 
       var programData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
       if (!string.IsNullOrWhiteSpace(programData)) {
-        roots.Add(Path.Combine(programData, "Vibepollo", "InstallerCache"));
+        roots.Add(Path.Combine(programData, "GameServer", "InstallerCache"));
       }
 
       return roots;
@@ -7950,7 +7950,7 @@ namespace VibepolloInstaller {
           failures.Add(usbIpTransportRestartRequired
             ? "USB/IP driver installed, but Windows restart is required before DualSense USB waveform haptics can function."
             : "USB/IP driver setup failed. DualSense USB waveform haptics may be unavailable.");
-          var detail = ExtractDriverFailureDetail(lines, "[VibepolloUsbIp]");
+          var detail = ExtractDriverFailureDetail(lines, "[GameServerUsbIp]");
           if (!string.IsNullOrWhiteSpace(detail)) {
             failures.Add("USB/IP driver detail: " + detail);
           }
@@ -8573,13 +8573,13 @@ namespace VibepolloInstaller {
 
       var message = operationName + " failed (error " + exitCode + ").";
       if (exitCode == 1603) {
-        message += " A fatal error occurred during installation. Ensure no Vibepollo processes are running and try again.";
+        message += " A fatal error occurred during installation. Ensure no GameServer processes are running and try again.";
       } else if (exitCode == 1618) {
         message += " Another installation is already in progress. Wait for it to finish, then try again.";
       } else if (exitCode == 1602) {
         message += " The installation was cancelled by the user.";
       } else if (exitCode == 1605) {
-        message += " No existing Vibepollo installation was found.";
+        message += " No existing GameServer installation was found.";
       }
       if (!string.IsNullOrWhiteSpace(logPath)) {
         message += " Log: " + logPath;
@@ -8589,7 +8589,7 @@ namespace VibepolloInstaller {
   }
 
   internal static class ShellIdentity {
-    internal const string InstallerAppUserModelId = "Vibepollo.Installer";
+    internal const string InstallerAppUserModelId = "GameServer.Installer";
 
     private static readonly PropertyKey AppUserModelIdKey =
       new PropertyKey(new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), 5);

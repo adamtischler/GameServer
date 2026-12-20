@@ -107,7 +107,7 @@ upgrading the toolkit can therefore reduce GPU compatibility. See NVIDIA's
 and [CUDA compatibility guide](https://docs.nvidia.com/deploy/cuda-compatibility/index.html).
 
 The native Arch/CachyOS release package uses a private build-time toolkit and
-does not require users to install the CUDA toolkit to run Vibepollo.
+does not require users to install the CUDA toolkit to run GameServer.
 
 > [!NOTE]
 > To install older versions, select the appropriate run file based on your desired CUDA version and architecture
@@ -229,12 +229,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_mingw_webrtc.p
 By default the script builds under `%LOCALAPPDATA%\Vibepollo\deps\libwebrtc\src`, stages the reusable SDK under
 `%LOCALAPPDATA%\Vibepollo\deps\libwebrtc\out`, and removes the large source workspace only after verifying the
 staged headers, DLL, import library, and completed-build DLL identity. The retained `out` directory is **shared
-across every Vibepollo build dir, worktree, and git checkout on the machine**. This means:
+across every GameServer build dir, worktree, and git checkout on the machine**. This means:
 
 - Wiping `build/` does not destroy libwebrtc — the next CMake configure picks it back up.
 - A successful local dependency build does not leave the multi-gigabyte Chromium/WebRTC source and Git cache behind.
 - A failed build retains its source workspace for diagnosis and retry.
-- Multiple Vibepollo build dirs share one small staged libwebrtc SDK.
+- Multiple GameServer build dirs share one small staged libwebrtc SDK.
 
 Pass `-RetainBuildSources` while actively iterating on WebRTC itself. `-Stage Sync` always retains sources because
 its purpose is to prepare a later `-Stage Build`; a successful `All` or `Build` stage cleans sources by default.

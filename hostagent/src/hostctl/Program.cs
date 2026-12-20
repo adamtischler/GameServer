@@ -29,7 +29,7 @@ try
         "status" => await Status(),
         "sensors" => await Sensors(),
         "hook" => await Hook(args.Skip(1).ToArray()),
-        "vibepollo" => VibepolloHelp(),
+        "gameserver" or "vibepollo" => VibepolloHelp(),
         "start" => Start(),
         "stop" => await StopAgent(),
         "open" => Open(),
@@ -129,7 +129,7 @@ int VibepolloHelp()
 {
     var exe = Environment.ProcessPath ?? "hostctl.exe";
     Console.WriteLine($"""
-        Add these in the Vibepollo web UI (https://localhost:47990), under Configuration:
+        Add these in the GameServer web UI (https://localhost:47990), under Configuration:
 
           Command Preparations (global prep commands)
             Do:   "{exe}" hook start
@@ -140,7 +140,7 @@ int VibepolloHelp()
             Undo: "{exe}" hook pause
 
         Leave "elevated" off. hostctl always exits 0 within ~1.5 s, so it can never block or abort a stream.
-        To see exactly which variables Vibepollo passes, temporarily add a command: "{exe}" hook env
+        To see exactly which variables GameServer passes, temporarily add a command: "{exe}" hook env
         (writes {Path.Combine(paths.LogDir, "hook-env.log")}).
         """);
     return 0;
@@ -192,7 +192,7 @@ int Install()
     var xml = $"""
         <?xml version="1.0" encoding="UTF-16"?>
         <Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-          <RegistrationInfo><Description>HostAgent: game host status, power telemetry and Vibepollo hooks.</Description></RegistrationInfo>
+          <RegistrationInfo><Description>HostAgent: game host status, power telemetry and GameServer hooks.</Description></RegistrationInfo>
           <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>{SecurityElement.Escape(user)}</UserId><Delay>PT20S</Delay></LogonTrigger></Triggers>
           <Principals><Principal id="Author"><UserId>{SecurityElement.Escape(user)}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
           <Settings>
@@ -242,9 +242,9 @@ int Help()
           open                       open the dashboard in your browser
           start | stop               start or stop the agent (without the logon task)
           install | uninstall        register/remove the logon task (admin terminal)
-          vibepollo                  print the hook commands to paste into Vibepollo
-          hook start|stop|resume|pause   called by Vibepollo; always exits 0
-          hook env                   log the APOLLO_*/SUNSHINE_* variables Vibepollo passes
+          gameserver                 print the hook commands to paste into GameServer (alias: vibepollo)
+          hook start|stop|resume|pause   called by GameServer; always exits 0
+          hook env                   log the APOLLO_*/SUNSHINE_* variables GameServer passes
         """);
     return 0;
 }

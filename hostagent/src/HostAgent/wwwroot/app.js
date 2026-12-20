@@ -45,7 +45,7 @@ async function refreshStatus() {
     $("stream-sub").textContent = `${se.appName ?? ""} · ${se.width ?? "?"}×${se.height ?? "?"}@${se.fps ?? "?"}${se.hdr ? " HDR" : ""}`;
   } else {
     $("stream").textContent = s.stream.session ? "paused (client away)" : "none";
-    $("stream-sub").textContent = s.streamHostRunning ? "Vibepollo running" : "Vibepollo not running";
+    $("stream-sub").textContent = s.streamHostRunning ? "GameServer running" : "GameServer not running";
   }
 
   const self = s.sample?.self;
@@ -124,7 +124,7 @@ async function refreshTables() {
       <td>${dateTime(s.started)}</td><td>${s.client ?? "–"}</td><td>${s.app ?? "–"}</td>
       <td>${s.width ?? "?"}×${s.height ?? "?"}@${s.fps ?? "?"}${s.hdr ? " HDR" : ""}</td>
       <td>${s.ended ? duration(s.ended - s.started) : "<b>live</b>"}</td><td class="num">${s.energyWh.toFixed(0)}</td></tr>`).join("")
-    || `<tr><td colspan="6" class="muted">No sessions yet. Wire up the Vibepollo hooks (hostctl vibepollo).</td></tr>`;
+    || `<tr><td colspan="6" class="muted">No sessions yet. Wire up the GameServer hooks (hostctl gameserver).</td></tr>`;
 
   $("changes").querySelector("tbody").innerHTML = changes.map((c) => `<tr>
       <td>${dateTime(c.ts)}</td><td class="t-${c.state}">${STATE_LABEL[c.state] ?? c.state}</td><td class="muted">${c.reason ?? ""}</td></tr>`).join("");

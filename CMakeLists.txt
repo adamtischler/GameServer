@@ -8,6 +8,11 @@ project(Vibepollo VERSION 0.0.0
         DESCRIPTION "Self-hosted game stream host for Moonlight"
         HOMEPAGE_URL "https://github.com/Nonary/Vibepollo")
 
+# The name people see (tray, version output, file properties, installer text). The CMake project
+# name above stays Vibepollo because build artifacts, installer registry keys and upstream merges
+# depend on it. GameServer is a fork of Vibepollo (Nonary), itself based on Apollo and Sunshine.
+set(PROJECT_DISPLAY_NAME "GameServer")
+
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT DEFINED CMAKE_CUDA_STANDARD)

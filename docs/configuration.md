@@ -382,9 +382,9 @@ editing the `conf` file in a text editor. Use the examples as reference.
     </tr>
     <tr>
         <td>vhf</td>
-        <td>Vibepollo's own virtual gamepad driver, instead of ViGEmBus, choosing the controller
+        <td>GameServer's own virtual gamepad driver, instead of ViGEmBus, choosing the controller
             automatically
-            @note{This option applies to Windows only and requires the Vibepollo virtual gamepad
+            @note{This option applies to Windows only and requires the GameServer virtual gamepad
             driver to be installed. It presents a DualSense to clients that report a PlayStation
             controller, or when motion_as_ds4 or touchpad_as_ds4 applies, and an Xbox Series
             controller otherwise. A client that reports a Steam Controller, Switch or PlayStation
@@ -394,16 +394,16 @@ editing the `conf` file in a text editor. Use the examples as reference.
     </tr>
     <tr>
         <td>vhf_switch</td>
-        <td>Switch Pro Controller on Vibepollo's own virtual gamepad driver
-            @note{This option applies to Windows only and requires the Vibepollo virtual gamepad
+        <td>Switch Pro Controller on GameServer's own virtual gamepad driver
+            @note{This option applies to Windows only and requires the GameServer virtual gamepad
             driver to be installed. Includes motion sensors, battery reporting, rumble, and the
             Capture button. This controller has no analog triggers, so trigger travel is reported
             as ZL and ZR presses, and it has no touchpad.}</td>
     </tr>
     <tr>
         <td>vhf_steam</td>
-        <td>Steam Controller (2026) on Vibepollo's own virtual gamepad driver
-            @note{This option applies to Windows only and requires a Vibepollo virtual gamepad
+        <td>Steam Controller (2026) on GameServer's own virtual gamepad driver
+            @note{This option applies to Windows only and requires a GameServer virtual gamepad
             driver with the Steam Controller profile. Steam recognises it as a real Steam
             Controller: two trackpads (the client's touchpad 0 and 1), four grip buttons, motion
             sensors, battery and pad haptics rendered as rumble. Plain `vhf` and `auto` select it
@@ -420,8 +420,8 @@ editing the `conf` file in a text editor. Use the examples as reference.
     </tr>
     <tr>
         <td>vhf_xbox</td>
-        <td>Xbox Series controller on Vibepollo's own virtual gamepad driver
-            @note{This option applies to Windows only and requires the Vibepollo virtual gamepad
+        <td>Xbox Series controller on GameServer's own virtual gamepad driver
+            @note{This option applies to Windows only and requires the GameServer virtual gamepad
             driver to be installed. Along with vhf_xbox_one, this is a virtual gamepad option
             Windows places on the XInput path, so it is one of the two that games supporting only
             XInput can see. It has rumble and impulse triggers, but no touchpad, motion, or
@@ -429,8 +429,8 @@ editing the `conf` file in a text editor. Use the examples as reference.
     </tr>
     <tr>
         <td>vhf_xbox_one</td>
-        <td>Xbox One controller on Vibepollo's own virtual gamepad driver
-            @note{This option applies to Windows only and requires the Vibepollo virtual gamepad
+        <td>Xbox One controller on GameServer's own virtual gamepad driver
+            @note{This option applies to Windows only and requires the GameServer virtual gamepad
             driver to be installed. It reaches the XInput path the same way vhf_xbox does, and is
             recognised by Windows on its own product ID rather than a generic one, which can help
             with software that identifies controllers by generation. It is otherwise identical to
@@ -438,15 +438,15 @@ editing the `conf` file in a text editor. Use the examples as reference.
     </tr>
     <tr>
         <td>vhf_ds4</td>
-        <td>DualShock 4 on Vibepollo's own virtual gamepad driver
-            @note{This option applies to Windows only and requires the Vibepollo virtual gamepad
+        <td>DualShock 4 on GameServer's own virtual gamepad driver
+            @note{This option applies to Windows only and requires the GameServer virtual gamepad
             driver to be installed. Includes the touchpad, motion sensors, battery reporting, and
             the lightbar.}</td>
     </tr>
     <tr>
         <td>vhf_ds5</td>
-        <td>DualSense on Vibepollo's own virtual gamepad driver
-            @note{This option applies to Windows only and requires the Vibepollo virtual gamepad
+        <td>DualSense on GameServer's own virtual gamepad driver
+            @note{This option applies to Windows only and requires the GameServer virtual gamepad
             driver to be installed. Includes the touchpad, motion sensors, battery reporting, the
             lightbar, the player and microphone LEDs, and the adaptive triggers.}</td>
     </tr>
@@ -595,7 +595,7 @@ already be connected. A press without a connected target is consumed; connecting
 or reconnecting a controller while the key is held does not press Guide. Release
 and press the key again. Key-up releases the binding, including after input is
 disabled. Controller removal and session disconnect clear its held Guide state.
-Vibepollo clients also need both keyboard and controller permissions for this
+GameServer clients also need both keyboard and controller permissions for this
 binding. Revoking either permission releases the binding's held Guide state.
 Native Guide remains independent. The existing `back_button_timeout` is unchanged;
 set it below `0` if the Back/Select shortcut is unwanted.
@@ -767,14 +767,14 @@ controller of another client. This option does not create or redirect controller
     <tr>
         <td>Description</td>
         <td colspan="2">
-            Select how Vibepollo sends keyboard and mouse input on Windows. `auto` (the default)
+            Select how GameServer sends keyboard and mouse input on Windows. `auto` (the default)
             prefers VHF when a compatible driver is available at input initialization and otherwise
             uses Windows SendInput. `sendinput` always uses Windows SendInput; `vhf` explicitly
             prefers virtual HID devices. Existing explicit settings are preserved. Backend selection
             does not switch automatically just because a game starts or stops.
             VHF requires a compatible virtual input driver
-            and Vibepollo running as SYSTEM or an elevated administrator. If the driver is missing,
-            lacks the capability, or access is denied, Vibepollo uses SendInput. Auto logs this normal
+            and GameServer running as SYSTEM or an elevated administrator. If the driver is missing,
+            lacks the capability, or access is denied, GameServer uses SendInput. Auto logs this normal
             fallback as informational; an explicitly selected VHF backend logs a warning.
             The bundled driver supports VHF keyboard and mouse input.
             VHF keyboard repeat follows Windows settings; a modifier sent only as a temporary
@@ -782,7 +782,7 @@ controller of another client. This option does not create or redirect controller
             Unicode text, unsupported keys, and absolute pointer positions outside the primary display
             use SendInput. Mixed VHF and SendInput events may be processed in a different order, which
             can affect absolute dragging on secondary displays. The keyboard and mouse enable settings
-            still apply. Restart Vibepollo after changing this setting.
+            still apply. Restart GameServer after changing this setting.
             @caution{Applies to Windows only. VHF requires a compatible virtual input driver.}
         </td>
     </tr>
@@ -1117,7 +1117,7 @@ dualsense_haptics_gain = 1.5
             Selects the encoded audio format sent to a compatible client. Opus remains the default.
             AC-3 (Dolby Digital) and E-AC-3 (Dolby Digital Plus) are offered only when the linked FFmpeg build
             includes the selected encoder. The client must explicitly accept the exact codec offer; otherwise
-            Vibepollo falls back to Opus. Dolby supports stereo and 5.1 channels.
+            GameServer falls back to Opus. Dolby supports stereo and 5.1 channels.
         </td>
     </tr>
     <tr>
@@ -1218,7 +1218,7 @@ dualsense_haptics_gain = 1.5
             <br>
             **Windows:**
             <br>
-            Select the adapter in the web interface so Vibepollo can save both
+            Select the adapter in the web interface so GameServer can save both
             its display name and persistent Windows device identity. For
             manually authored configurations, use the following command in
             command prompt or PowerShell to list adapter descriptions.
@@ -1231,7 +1231,7 @@ dualsense_haptics_gain = 1.5
             <br>
             <br>
             Once an adapter is selected, capture stays pinned to it. If that GPU currently has no display
-            attached (for example a TV that is powered off), Vibepollo does **not** fall back to another
+            attached (for example a TV that is powered off), GameServer does **not** fall back to another
             GPU; it treats the host as displayless and creates the virtual display on the selected adapter.
             }
         </td>
@@ -1264,7 +1264,7 @@ dualsense_haptics_gain = 1.5
             The web interface records this value automatically when an adapter
             is selected, allowing adapters with identical descriptions to
             remain distinct across restarts and enumeration-order changes.
-            The same identity selects the render adapter when Vibepollo creates
+            The same identity selects the render adapter when GameServer creates
             a virtual display fallback.
             Do not configure this key by itself. If it is omitted,
             `adapter_name` retains its legacy description-only behavior.
@@ -1479,11 +1479,11 @@ An explicit request fails with a client-visible error when the producer cannot c
             <code>cat /sys/module/vibeshine_drm/version</code> and reboot before testing when they differ.
             The module supports Linux 6.16 or newer and exposes eight independent virtual connectors
             with a deterministic HDR10 EDID, BT.2020/PQ metadata, 8-16 bits per component, and
-            10-bit RGB plane formats. Vibepollo enables one only for a stream, applies the requested
+            10-bit RGB plane formats. GameServer enables one only for a stream, applies the requested
             mode, layout, and HDR state through KScreen, captures that exact connector, and restores
             the prior topology afterward.
             KDE Plasma/KWin and <code>kscreen-doctor</code> are required for managed topology.
-            Vibepollo uses direct DRM/KMS capture for managed HDR output so the 10-bit scanout reaches
+            GameServer uses direct DRM/KMS capture for managed HDR output so the 10-bit scanout reaches
             the encoder. The custom driver also notifies capture after completed presentation changes and
             exports the exact pinned primary-plane DMA-BUF for that sequence. Sparse changes are captured
             immediately, while faster changes are coalesced to the stream's requested maximum frame rate
@@ -1494,7 +1494,7 @@ An explicit request fails with a client-visible error when the producer cannot c
             <br><br>
             If the custom module cannot be built or loaded (including on older kernels or when
             the kernel rejects an untrusted module signature), managed virtual displays remain unavailable.
-            Vibepollo deliberately does not fall back to CPU-backed stock <code>vkms</code> scanout.
+            GameServer deliberately does not fall back to CPU-backed stock <code>vkms</code> scanout.
             Arch Linux and CachyOS packages use DKMS to sign future rebuilds with a persistent local
             key and verify the embedded signer before accepting the module. Stock Arch and CachyOS
             kernels need no separate signing step: accepting the normal package-install confirmation
@@ -1689,7 +1689,7 @@ Terminate request. The original game client is unaffected. The default is
 
 ### remote_monitor_confirm_app_replacement
 
-Protect a running app while Vibepollo advertises the host as available for
+Protect a running app while GameServer advertises the host as available for
 warning-free Remote Input and Remote Monitor attachment. Selecting a different
 normal app is rejected once and temporarily advertises the running app as
 resumable to that paired client, allowing Moonlight to show its native close-app
@@ -2203,7 +2203,7 @@ These settings are host-wide and are not application runtime overrides.
     <tr>
         <td>Description</td>
         <td colspan="2">
-            When enabled, Vibepollo uses the Vibepollo Display Driver for virtual display streams. Disable this to switch back to the bundled SudoVDA rollback driver.
+            When enabled, GameServer uses the GameServer Display Driver for virtual display streams. Disable this to switch back to the bundled SudoVDA rollback driver.
             @note{Applies to Windows only.}
         </td>
     </tr>
@@ -2785,7 +2785,7 @@ These settings are host-wide and are not application runtime overrides.
     <tr>
         <td>Description</td>
         <td colspan="2">
-            Experimental opt-in for ordinary video streams. When enabled, Vibepollo uses negotiated bitrate and FEC-expanded
+            Experimental opt-in for ordinary video streams. When enabled, GameServer uses negotiated bitrate and FEC-expanded
             frame demand to limit the size of each outgoing send call. It leaves the ordinary pacing group,
             <code>pacing_max_bitrate_kbps</code> ceiling, and cumulative pacing deadline unchanged.
             It does not cap aggregate packets across successive calls before a pacing wait, guarantee a wire-level burst limit,
@@ -2824,7 +2824,7 @@ PyroWave is unchanged. Example: `pacing_group_demand_limit = true`.
     <tr>
         <td>Description</td>
         <td colspan="2">
-            Experimental opt-in for ordinary H.264, HEVC and AV1 streams. Vibepollo spaces video packets using a rate that
+            Experimental opt-in for ordinary H.264, HEVC and AV1 streams. GameServer spaces video packets using a rate that
             starts at twice the encoder bitrate or 1.25 times the stream's packetized wire demand (including FEC), whichever
             is higher, within the usual 800 Mbps ceiling. It then probes upward by up to 12.5% at most every half second,
             but only while video is busy, recent standard client pings arrive and the control stream's round trip time is
@@ -3061,8 +3061,8 @@ PyroWave is unchanged. Example: `pacing_group_demand_limit = true`.
     <tr>
         <td>Description</td>
         <td colspan="2">
-            The file used by new Vibepollo features to persist web authentication tokens and notification state.
-            If left unset, it defaults to <code>vibeshine_state.json</code> in the same directory as other Vibepollo data.
+            The file used by new GameServer features to persist web authentication tokens and notification state.
+            If left unset, it defaults to <code>vibeshine_state.json</code> in the same directory as other GameServer data.
         </td>
     </tr>
     <tr>
@@ -3346,7 +3346,7 @@ PyroWave is unchanged. Example: `pacing_group_demand_limit = true`.
         <td>gamescope</td>
         <td>Capture the Gamescope compositor's main output through PipeWire in SDR.
             Automatically preferred when Gamescope is available. Supports downscaling
-            within the physical output. HDR requires the version-matched Vibepollo Gamescope
+            within the physical output. HDR requires the version-matched GameServer Gamescope
             capture patch and a working Main10 hardware encoder; stock Gamescope remains SDR.
             Independent virtual modes are unavailable.
             @note{Applies to Linux only.}</td>
@@ -3458,7 +3458,7 @@ PyroWave is unchanged. Example: `pacing_group_demand_limit = true`.
     <tr>
         <td rowspan="8">Choices</td>
         <td>nvenc</td>
-        <td>For NVIDIA graphics cards. Uses Vibepollo's native NVENC implementation on Windows and
+        <td>For NVIDIA graphics cards. Uses GameServer's native NVENC implementation on Windows and
             on CUDA-enabled Linux builds. On Linux it is tried first during automatic selection.</td>
     </tr>
     <tr>
@@ -3561,7 +3561,7 @@ They appear in the Frame Limiter section of the settings UI.
     </tr>
     <tr>
         <td>mangohud</td>
-        <td>Use MangoHUD on Linux. Vibepollo enables it for launched games and supplies the stream-derived FPS limit.</td>
+        <td>Use MangoHUD on Linux. GameServer enables it for launched games and supplies the stream-derived FPS limit.</td>
     </tr>
     <tr>
         <td>mangohud-proton</td>
@@ -3588,15 +3588,15 @@ They appear in the Frame Limiter section of the settings UI.
 On native Linux, an active stream also prepares launch hooks in writable Proton
 installations discovered through Steam. This applies the selected Proton or
 MangoHUD provider to games started from Steam or another launcher, even when the
-game is not a Vibepollo application. Existing `user_settings.py` code and file
+game is not a GameServer application. Existing `user_settings.py` code and file
 permissions are preserved. The hook is inert when no stream is active and after
 host shutdown; it does not persist an FPS limit in Proton's configuration.
 
 These are launch-time renderer settings: start the game after the stream connects.
 A game already running retains its previous settings until restarted, including
 when the stream ends. Read-only Proton installations, native Linux games launched
-outside Vibepollo, and containers with a separate network namespace are not
-covered by this Proton hook. Native games launched by Vibepollo retain the
+outside GameServer, and containers with a separate network namespace are not
+covered by this Proton hook. Native games launched by GameServer retain the
 existing MangoHUD integration. Newly installed Proton versions in known libraries
 are detected during the stream. The host log reports hook readiness or failure.
 
@@ -3736,10 +3736,10 @@ are detected during the stream. The host log reports hook readiness or failure.
     <tr>
         <td>Description</td>
         <td colspan="2">
-            Full path to the RTSS install directory under Program Files. If empty, Vibepollo will
+            Full path to the RTSS install directory under Program Files. If empty, GameServer will
             attempt to auto-detect it. Paths outside Program Files and paths containing reparse
             points are ignored because the Windows service loads signed RTSS integration code in
-            its privileged host process; Vibepollo falls back to the default Program Files location.
+            its privileged host process; GameServer falls back to the default Program Files location.
         </td>
     </tr>
     <tr>
@@ -4283,10 +4283,10 @@ directly to the NVIDIA Video Codec SDK and is preferred during automatic probing
 
 @note{HDR (HEVC Main10) encoding through AMF requires the AMF runtime shipped with Adrenalin 23.30
 or newer, which reports AMF 1.4.32. FFmpeg refuses 10-bit P010 surfaces on any older runtime, so HDR
-is not offered to clients even though Vibepollo's own AMF check only needs 1.4.23. Update your
+is not offered to clients even though GameServer's own AMF check only needs 1.4.23. Update your
 graphics drivers if HDR is unavailable on an AMD GPU. This limitation applies to the
 @code{amdvce_ffmpeg} encoder only; the experimental native @code{amdvce_experimental} encoder talks to AMF
-directly and is not subject to FFmpeg's 10-bit refusal. Vibepollo carries one narrow exception for the
+directly and is not subject to FFmpeg's 10-bit refusal. GameServer carries one narrow exception for the
 FFmpeg-based encoder: on a Radeon Pro 5500 XT (PCI @code{1002:7340}) running AMF 1.4.31.x, it presents 1.4.32 to
 FFmpeg for the duration of codec validation so HEVC Main10 is not refused. The exception is applied
 automatically, has no configuration option, and does not apply to any other adapter. The detected AMF
@@ -5070,7 +5070,7 @@ Default: `false`
 
 Synchronizes the games selected by the Steam policy into `apps.json` when
 configuration is applied and checks for manifest, local play-history, library,
-metadata, and artwork changes every 30 seconds while Vibepollo is running.
+metadata, and artwork changes every 30 seconds while GameServer is running.
 Steam-managed entries use stable Steam IDs; manual and Playnite-managed entries
 are preserved.
 
@@ -5131,7 +5131,7 @@ their catalog.
 Default: `false`
 
 The manual application picker shows installed, importable Steam games by
-default, matching the Playnite picker. Vibepollo also reads Steam's local user
+default, matching the Playnite picker. GameServer also reads Steam's local user
 play-history and `appinfo.vdf` caches to rank installed games for recent-game
 synchronization without requiring a Steam Web API key or a public profile.
 
@@ -5285,7 +5285,7 @@ Sets the number of long-term reference frames used by the experimental native AM
 
 ### amd_input_queue_size
 
-Sets the experimental native AMD encoder's driver input capacity. This is not the number of frames Vibepollo permits to accumulate: the native encoder independently keeps the smallest pipeline depth demonstrated by the runtime and drops a newer stale capture rather than growing that backlog. Leave this at `0` for the driver default unless hardware testing shows a benefit. A positive explicit value overrides VRR low-latency queue selection; values as small as `1` can starve drivers that retain several startup surfaces, while `4` is the safer low-latency tuning point.
+Sets the experimental native AMD encoder's driver input capacity. This is not the number of frames GameServer permits to accumulate: the native encoder independently keeps the smallest pipeline depth demonstrated by the runtime and drops a newer stale capture rather than growing that backlog. Leave this at `0` for the driver default unless hardware testing shows a benefit. A positive explicit value overrides VRR low-latency queue selection; values as small as `1` can starve drivers that retain several startup surfaces, while `4` is the safer low-latency tuning point.
 
 ### amd_smart_access_video
 
@@ -5389,7 +5389,7 @@ Automatically selects the audio capture sink when no explicit virtual sink is co
 
 ### enable_discovery
 
-Controls whether Vibepollo advertises itself for local-network discovery.
+Controls whether GameServer advertises itself for local-network discovery.
 
 ### enable_input_only_mode
 

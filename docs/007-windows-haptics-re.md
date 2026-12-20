@@ -114,7 +114,7 @@ Two candidate designs follow from the inspected code:
 1. Supply controller input/identity through a Sony pad API proxy and replace
    the sink initialization, start, submission, and teardown methods. Retain
    the original consume method and its gain processing, provide its required
-   sample storage, and send its two output planes to Vibepollo at frame end.
+   sample storage, and send its two output planes to GameServer at frame end.
    This avoids needing an actual Windows audio endpoint. The replacement must
    preserve sink lifecycle, success codes, buffer layout, and pacing behavior.
 2. Supply the same pad identity plus process-local implementations of

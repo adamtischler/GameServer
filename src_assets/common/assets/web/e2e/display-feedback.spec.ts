@@ -129,7 +129,7 @@ for (const [name, status] of [
           : 'Unknown',
     );
     await expect(page.locator('#windows-display-status')).toContainText(
-      'Observed by host: Vibepollo',
+      'Observed by host: GameServer',
     );
     await page.screenshot({
       path: join(screenshotDirectory, `windows-driver-${name}.png`),
@@ -146,7 +146,7 @@ test('Windows display status keeps observed and configured drivers distinct', as
   });
   await page.goto('/v2/settings?category=display');
   await expect(page.locator('#windows-display-status')).toContainText('Observed by host: SudoVDA');
-  await expect(page.locator('#windows-display-status')).toContainText('Settings select Vibepollo');
+  await expect(page.locator('#windows-display-status')).toContainText('Settings select GameServer');
 });
 
 test('active dummy-plug HDR dependency is visible on desktop and narrow layouts', async ({

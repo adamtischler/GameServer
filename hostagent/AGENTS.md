@@ -6,8 +6,8 @@ HostAgent itself contains **no AI**. It's plain, deterministic software that's e
 ## What it is
 
 A low-footprint Windows background app that turns a desktop PC into a managed game-streaming host.
-It lives in `hostagent/` inside **our fork of Vibepollo** (`adamtischler/Vibepollo`, upstream `Nonary/Vibepollo`).
-The plan is "fork + bundle": Vibepollo (C++) gets the stream-host and web-UI changes, and HostAgent (.NET) is
+It lives in `hostagent/` inside **GameServer**, our fork of Vibepollo (`adamtischler/GameServer`, upstream `Nonary/Vibepollo`).
+The plan is "fork + bundle": GameServer (C++) gets the stream-host and web-UI changes, and HostAgent (.NET) is
 installed and launched with it as a companion. Keep the two talking over HTTP/hooks so upstream Vibepollo
 updates stay mergeable. All paths below are relative to `hostagent/`. Full plan and research: `docs/PLAN.md`.
 
@@ -18,7 +18,7 @@ config/hostagent.yaml        all settings (hot-reloaded; a broken file is ignore
 src/HostAgent.Core/          pure logic, no Windows APIs, fully unit-tested
   Config/                    AgentConfig (defaults + clamping), ConfigLoader, AgentPaths (where files live)
   State/HostState.cs         Idle / LocalUse / LocalGaming / Streaming + the priority rules
-  Hooks/                     HookEvent (Vibepollo env vars -> event), StreamTracker
+  Hooks/                     HookEvent (stream-host env vars -> event), StreamTracker
   Telemetry/Sample.cs        readings + EnergyMath (Wh, gap-capped)
   Storage/Store.cs           SQLite schema, writes, rollups, queries
   Games/SteamLibraries.cs    Steam library parsing, exe -> game name
@@ -29,7 +29,7 @@ src/HostAgent/               the background app (WinExe, ASP.NET Core minimal AP
   Win32/Native.cs            all P/Invoke (input idle, process path, EcoQoS)
   Api/Endpoints.cs           every HTTP endpoint
   wwwroot/                   dashboard: plain HTML/CSS/JS, no build step
-src/hostctl/Program.cs       CLI: status, sensors, hooks for Vibepollo, install/uninstall
+src/hostctl/Program.cs       CLI: status, sensors, hooks for GameServer, install/uninstall
 tests/HostAgent.Tests/       xUnit tests for HostAgent.Core
 scripts/build.ps1            publish both exes into dist/ (stops/restarts a running agent)
 scripts/check-wake.ps1       after a wake: what woke the PC (proven: hibernate + magic packet)
@@ -45,7 +45,7 @@ powershell -ExecutionPolicy Bypass -File scripts\build.ps1   # -> dist\HostAgent
 dist\hostctl.exe status          # state, power, stream, agent cost
 dist\hostctl.exe sensors         # every sensor + value (check names before changing LhmSensors)
 dist\hostctl.exe start | stop    # run without the logon task
-dist\hostctl.exe vibepollo       # the exact hook commands to paste into Vibepollo
+dist\hostctl.exe gameserver      # the exact hook commands to paste into GameServer
 ```
 
 Logs: `data\logs\agent-YYYYMMDD.log`. Hook calls that couldn't reach the agent: `data\logs\hooks-undelivered.log`.
@@ -57,7 +57,7 @@ Logs: `data\logs\agent-YYYYMMDD.log`. Hook calls that couldn't reach the agent: 
    No new timers, threads, polling loops or always-on UI. After changes, run the agent for a minute and check
    `hostctl status` ("Agent" line) or the dashboard's "HostAgent itself" tile.
 2. **Never interfere with local use.** Anything heavy (updates, scans, file rewrites) runs only in `Idle`.
-3. **Hooks never fail.** `hostctl hook ...` is a Vibepollo *global prep command*; a non-zero exit aborts the stream.
+3. **Hooks never fail.** `hostctl hook ...` is a GameServer *global prep command*; a non-zero exit aborts the stream.
    It must exit 0 within ~1.5 s no matter what.
 4. **Loopback only.** The API has no authentication because it binds to 127.0.0.1. Exposing it on the network
    requires adding token auth first.
@@ -94,4 +94,4 @@ Logs: `data\logs\agent-YYYYMMDD.log`. Hook calls that couldn't reach the agent: 
 
 A service runs in session 0 and can't see keyboard/mouse idle time (`GetLastInputInfo`) or the user's desktop.
 `hostctl install` registers a Task Scheduler logon task with highest privileges, which gives the same session as
-the user plus admin rights for CPU sensors, with no UAC prompt. Vibepollo needs a logged-in session anyway.
+the user plus admin rights for CPU sensors, with no UAC prompt. GameServer needs a logged-in session anyway.

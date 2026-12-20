@@ -1,6 +1,6 @@
-# Vibepollo design principles
+# GameServer design principles
 
-These principles define the Vibepollo interface. **Must** indicates release acceptance; **should** indicates the default unless a documented product constraint requires an exception.
+These principles define the GameServer interface. **Must** indicates release acceptance; **should** indicates the default unless a documented product constraint requires an exception.
 
 | # | Principle | Why | Correct use | Misuse to avoid | Primary surfaces |
 |---:|---|---|---|---|---|

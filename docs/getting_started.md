@@ -1,6 +1,6 @@
 # Getting Started
 
-The recommended method for running Vibepollo is to use the [binaries](#binaries) included in the
+The recommended method for running GameServer is to use the [binaries](#binaries) included in the
 [latest release][latest-release], unless otherwise specified.
 
 [Pre-releases](https://github.com/Nonary/Vibepollo/releases) are also available. These should be considered beta,
@@ -8,7 +8,7 @@ and release artifacts may be missing when merging changes on a faster cadence.
 
 ## Binaries
 
-Binaries of Vibepollo are created for each release. Availability varies by platform while the distribution channels are being established.
+Binaries of GameServer are created for each release. Availability varies by platform while the distribution channels are being established.
 Binaries can be found in the [latest release][latest-release].
 
 > [!NOTE]
@@ -51,7 +51,7 @@ sudo pkg delete Sunshine
 ### Linux
 
 Linux support is in **beta** and ships as a native package for **Arch Linux and CachyOS** (x86_64).
-Vibepollo is developed and tested on **CachyOS with KDE Plasma 6 on Wayland**; other Arch-based
+GameServer is developed and tested on **CachyOS with KDE Plasma 6 on Wayland**; other Arch-based
 distributions are supported on a best-effort basis. AppImage, Flatpak, Debian/Ubuntu,
 Fedora/openSUSE, Homebrew, and Docker builds are not produced for this beta.
 
@@ -90,7 +90,7 @@ downloaded from the [releases page](https://github.com/Nonary/Vibepollo/releases
 
 ##### After installation
 
-1. **Reboot after the first installation.** The login screen and desktop need to load Vibepollo's
+1. **Reboot after the first installation.** The login screen and desktop need to load GameServer's
    display and session integration. On updates, reboot if asked. A kernel that still holds an older
    driver, or a one-time Secure Boot key enrollment, needs one reboot.
 2. **Log in to Plasma (Wayland) and pair.** Open `https://localhost:47990` on the machine, create
@@ -105,7 +105,7 @@ downloaded from the [releases page](https://github.com/Nonary/Vibepollo/releases
    sudo ufw allow Vibepollo
    ```
 
-   Vibepollo listens on TCP 47984, 47989, 47990, and 48010, and UDP 47998 to 48000 and 48010.
+   GameServer listens on TCP 47984, 47989, 47990, and 48010, and UDP 47998 to 48000 and 48010.
 4. **Start a new login session** so the PipeWire audio drop-in the package installs takes effect.
    The first-install reboot above already does this.
 
@@ -196,14 +196,14 @@ brew uninstall sunshine
 > enable features.
 
 To present a wired USB DualSense with native waveform haptics to Windows games, select the optional
-**DualSense USB audio and haptics** component in the Vibepollo installer.
+**DualSense USB audio and haptics** component in the GameServer installer.
 It is off by default, installs the bundled Microsoft-signed usbip-win2 transport,
 and may require a Windows restart. Then enable **DualSense waveform haptics** for
 an application, or choose **DualSense with waveform haptics** in Settings → Input
 to use it for all streams. Compatible games and a Moonlight client implementing
 waveform feedback are required. See the [Windows DualSense setup guide](windows-dualsense-haptics.md).
 The USB/IP transport is shared with other applications and remains installed
-when Vibepollo is uninstalled.
+when GameServer is uninstalled.
 
 To uninstall, find Sunshine in the list <a href="ms-settings:installed-apps">here</a> and select "Uninstall" from the
 overflow menu. Different versions of Windows may provide slightly different steps for uninstall.
@@ -274,7 +274,7 @@ After adding yourself to the group, log out and log back in for the changes to t
 
 #### Services
 
-The Arch/CachyOS package installs Vibepollo as machine-wide system services.
+The Arch/CachyOS package installs GameServer as machine-wide system services.
 The session controller is enabled during installation and starts the streaming host whenever the
 configured user's KDE Plasma Wayland session is active:
 
@@ -323,7 +323,7 @@ recommended to restart your computer.
 ## Usage
 
 ### Basic usage
-On Windows and Linux, Vibepollo runs as a service that the installer sets up; you do not start it by
+On Windows and Linux, GameServer runs as a service that the installer sets up; you do not start it by
 hand. On Linux the session controller starts the host whenever the configured user's Plasma Wayland
 session is active (see the [Linux install guide](linux/install.md)). Elsewhere, start it with:
 
@@ -332,7 +332,7 @@ vibepollo
 ```
 
 > [!NOTE]
-> Running multiple instances of Vibepollo is not advised.
+> Running multiple instances of GameServer is not advised.
 
 ### Specify config file
 ```bash
@@ -345,14 +345,14 @@ vibepollo <directory of conf file>/vibepollo.conf
 > The configuration file specified will be created if it doesn't exist.
 
 ### Headless Linux hosts
-Vibepollo does not stream X11 sessions or manually started hosts. On a headless Linux machine keep
+GameServer does not stream X11 sessions or manually started hosts. On a headless Linux machine keep
 the SDDM or Plasma Login Manager greeter running: NVIDIA hosts stream the login screen itself and
 you sign in from Moonlight, while AMD and Intel hosts need an autologin or a local sign-in before
 the stream starts. The managed virtual display replaces dummy plugs.
 
 ### Configuration
 
-Vibepollo is configured via the Web UI at [https://localhost:47990](https://localhost:47990)
+GameServer is configured via the Web UI at [https://localhost:47990](https://localhost:47990)
 on the host by default. From another device on your LAN, replace only `localhost` with
 the host's LAN IP address, for example `https://192.168.1.10:47990`. Keep the `https://`
 prefix: entering just an IP address and port can make the browser try plain HTTP,
@@ -434,7 +434,7 @@ All shortcuts start with `Ctrl+Alt+Shift`, just like Moonlight.
 
   * On Linux the packaged host already belongs to the `vibepollo-uinput` group that owns
     `/dev/uinput` and `/dev/uhid`; check `journalctl -u vibepollo.service` for uinput errors.
-  * On FreeBSD, add the user running Vibepollo to the `input` group.
+  * On FreeBSD, add the user running GameServer to the `input` group.
 
 * The FreeBSD version of Sunshine is missing some features that are present on Linux.
   The following are known limitations.
@@ -449,7 +449,7 @@ Streaming HDR content is officially supported on Windows hosts and experimentall
 * General HDR support information and requirements:
 
   * HDR must be activated in the host OS, which may require an HDR-capable physical display, an EDID
-    emulator dongle, or a managed Vibepollo HDR virtual display connected to the desktop session.
+    emulator dongle, or a managed GameServer HDR virtual display connected to the desktop session.
   * You must also enable the HDR option in your Moonlight client settings, otherwise the stream will be SDR
     (and probably overexposed if your host is HDR).
   * A good HDR experience relies on proper HDR display calibration both in the OS and in game. HDR calibration can
@@ -475,7 +475,7 @@ Additional information:
     encoder. KWin ScreenCast remains recommended for managed SDR capture. NvFBC and X11 capture do
     not support HDR.
   - You will need a desktop environment with a compositor that supports HDR rendering, such as Gamescope or KDE Plasma 6.
-  - Native Vibepollo installations can provide private HDR10 virtual outputs through the
+  - Native GameServer installations can provide private HDR10 virtual outputs through the
     `vibeshine_drm` compatibility module supplied by `libvirtualdisplay`. It requires Linux 6.16 or newer and matching kernel headers. Its EDID
     advertises BT.2020, PQ, and HDR static metadata, while its connector and planes support 10-bit output.
     The driver notifies direct KMS capture when a presentation completes and exports the exact pinned
@@ -517,7 +517,7 @@ Additional information:
   Only a custom kernel configured to enforce trusted module signatures needs additional
   authorization. When that is detected, the package installation launches the one-time signing-key
   confirmation automatically. After confirming it, reboot and approve the pending firmware
-  confirmations once; future kernel and Vibepollo updates remain automatic. If a noninteractive
+  confirmations once; future kernel and GameServer updates remain automatic. If a noninteractive
   package frontend cannot display the prompt, retry the package installation from a terminal.
 
   @seealso{[Arch wiki on HDR Support for Linux](https://wiki.archlinux.org/title/HDR_monitor_support) and
