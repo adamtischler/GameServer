@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import LinuxCaptureStatus from '@/components/settings/LinuxCaptureStatus.vue';
@@ -16,8 +16,10 @@ import {
 } from '@/components/ui';
 import type { HostInfo, HostStatsSnapshot } from '@/types/host';
 import type { SessionStatus } from '@/types/sessions';
+import { appCoverUrl, appName, appUuid, fetchApps, type AppRecord } from '@/services/apps';
+import { useNavigationStore } from '@/stores/navigation';
 import { useSystemStore } from '@/stores/system';
-import { formatBytes } from '@/utils/format';
+import { asArray, formatBytes, formatRelativeTime } from '@/utils/format';
 import { displayRecoverySupported } from '@/utils/displayRecovery';
 
 interface OverviewWarning {
@@ -26,6 +28,14 @@ interface OverviewWarning {
   detail: string;
   to: string;
   action: string;
+}
+
+interface HomeDevice {
+  uuid: string;
+  name: string;
+  connected: boolean;
+  /** Milliseconds since the epoch, or null when the device never connected. */
+  lastSeen: number | null;
 }
 
 interface VigemHealth {
@@ -37,7 +47,16 @@ interface VigemHealth {
 
 const { locale, t } = useI18n();
 const system = useSystemStore();
+const nav = useNavigationStore();
 const session = ref<SessionStatus | null>(null);
+const apps = ref<AppRecord[] | null>(null);
+const devices = ref<HomeDevice[] | null>(null);
+const failedCovers = ref(new Set<string>());
+const SETUP_DISMISSED_KEY = 'vibepollo.home.setup-dismissed';
+const STREAMED_KEY = 'vibepollo.home.streamed';
+const setupDismissed = ref(localStorage.getItem(SETUP_DISMISSED_KEY) === 'true');
+const hasStreamed = ref(localStorage.getItem(STREAMED_KEY) === 'true');
+let appsFetchedAt = 0;
 const hostStats = ref<HostStatsSnapshot | null>(null);
 const statsStale = ref(false);
 const hostInfo = ref<HostInfo | null>(null);
@@ -115,12 +134,52 @@ async function refreshVigem(platform: string): Promise<void> {
   }
 }
 
+function toHomeDevice(raw: Record<string, unknown>): HomeDevice {
+  const seen = Number(raw.last_seen);
+  return {
+    uuid: typeof raw.uuid === 'string' ? raw.uuid : '',
+    name: typeof raw.name === 'string' ? raw.name.trim() : '',
+    connected: raw.connected === true || raw.connected === 'true',
+    lastSeen:
+      raw.last_seen === null || raw.last_seen === undefined || !Number.isFinite(seen) || seen <= 0
+        ? null
+        : seen < 1_000_000_000_000
+          ? seen * 1000
+          : seen,
+  };
+}
+
+// Library and devices for Home. Failures keep the last good data and never block the status hero.
+async function refreshHomeData(force: boolean): Promise<void> {
+  const tasks: Promise<void>[] = [
+    apiGet<unknown>('/api/clients/list')
+      .then((payload) => {
+        devices.value = asArray<Record<string, unknown>>(payload, 'named_certs')
+          .map(toHomeDevice)
+          .filter((device) => device.uuid);
+      })
+      .catch(() => undefined),
+  ];
+  if (force || apps.value === null || Date.now() - appsFetchedAt > 60_000) {
+    tasks.push(
+      fetchApps()
+        .then((list) => {
+          apps.value = list;
+          appsFetchedAt = Date.now();
+        })
+        .catch(() => undefined),
+    );
+  }
+  await Promise.all(tasks);
+}
+
 async function refresh(silent = false): Promise<void> {
   if (refreshing.value) return;
   refreshing.value = true;
   if (!silent) loading.value = true;
 
   void system.refreshHost();
+  void refreshHomeData(!silent);
   const results = await Promise.allSettled([
     apiGet<SessionStatus>('/api/session/status'),
     apiGet<HostStatsSnapshot>('/api/host/stats'),
@@ -285,11 +344,79 @@ const primaryAction = computed(() => {
     } as const;
   return { to: '/pair', label: t('ui.overview.actions.pairDevice'), icon: 'plus' } as const;
 });
-const quickActions = [
-  { key: 'library', to: '/library', icon: 'library' },
-  { key: 'devices', to: '/devices', icon: 'devices' },
-  { key: 'settings', to: '/settings', icon: 'settings' },
-] as const;
+function isRemoteSessionApp(app: AppRecord): boolean {
+  return app['remote-session'] === 'input' || app['remote-session'] === 'monitor';
+}
+const games = computed(() =>
+  (apps.value ?? []).filter(
+    (app) => !isRemoteSessionApp(app) && appName(app).toLocaleLowerCase() !== 'desktop',
+  ),
+);
+const shownApps = computed(() => (apps.value ?? []).filter((app) => appUuid(app)).slice(0, 8));
+function appInitials(app: AppRecord): string {
+  const words = appName(app).split(/\s+/).filter(Boolean);
+  return (
+    words.length > 1 ? words[0][0] + words[1][0] : appName(app).slice(0, 2)
+  ).toLocaleUpperCase();
+}
+function coverFailed(app: AppRecord): void {
+  failedCovers.value = new Set(failedCovers.value).add(appUuid(app));
+}
+
+const sortedDevices = computed(() =>
+  [...(devices.value ?? [])].sort(
+    (left, right) =>
+      Number(right.connected) - Number(left.connected) ||
+      (right.lastSeen ?? 0) - (left.lastSeen ?? 0),
+  ),
+);
+function deviceStatus(device: HomeDevice): string {
+  if (device.connected) return t('ui.devices.last_seen.active_now');
+  if (device.lastSeen === null) return t('ui.devices.last_seen.never');
+  return formatRelativeTime(device.lastSeen, locale.value, t('_common.unknown'));
+}
+
+// "Get set up" checklist: shown until every step is done or the user hides it.
+const setupSteps = computed(
+  () =>
+    [
+      { key: 'pair', icon: 'devices', to: '/pair', done: (devices.value?.length ?? 0) > 0 },
+      { key: 'games', icon: 'library', to: '/library', done: games.value.length > 0 },
+      {
+        key: 'stream',
+        icon: 'play',
+        to: '/stream',
+        done:
+          hasStreamed.value ||
+          (devices.value ?? []).some((device) => device.connected || device.lastSeen !== null),
+      },
+    ] as const,
+);
+const setupDone = computed(() => setupSteps.value.filter((step) => step.done).length);
+const showSetup = computed(
+  () =>
+    !setupDismissed.value &&
+    devices.value !== null &&
+    apps.value !== null &&
+    setupDone.value < setupSteps.value.length,
+);
+function dismissSetup(): void {
+  setupDismissed.value = true;
+  localStorage.setItem(SETUP_DISMISSED_KEY, 'true');
+}
+watch(
+  () => isStreaming.value,
+  (streaming) => {
+    if (streaming && !hasStreamed.value) {
+      hasStreamed.value = true;
+      localStorage.setItem(STREAMED_KEY, 'true');
+    }
+  },
+  { immediate: true },
+);
+const recoverySupported = computed(() =>
+  displayRecoverySupported(hostPlatform.value || system.metadata?.platform || ''),
+);
 const metrics = computed(() => [
   { label: t('host.cpu'), value: hostStats.value?.cpu_percent },
   { label: t('host.gpu'), value: hostStats.value?.gpu_percent },
@@ -346,10 +473,6 @@ onBeforeUnmount(() => {
       </template>
     </PageHeader>
     <div class="visually-hidden" aria-live="polite" aria-atomic="true">{{ readiness.label }}</div>
-    <VirtualDisplayRecovery
-      v-if="displayRecoverySupported(hostPlatform || system.metadata?.platform || '')"
-      @recovered="refresh(true)"
-    />
     <template v-if="loading">
       <LoadingSkeleton variant="block" height="184px" :label="t('ui.overview.loadingReadiness')" />
       <LoadingSkeleton variant="block" height="320px" :label="t('ui.overview.loadingReadiness')" />
@@ -429,90 +552,208 @@ onBeforeUnmount(() => {
         {{ fetchErrors.slice(1).join(' ') }}
       </InlineAlert>
 
+      <section v-if="showSetup" class="overview-panel setup-panel" aria-labelledby="setup-title">
+        <div class="overview-panel__heading">
+          <div>
+            <h2 id="setup-title">{{ t('ui.home.setup.title') }}</h2>
+            <p>{{ t('ui.home.setup.progress', { done: setupDone, total: setupSteps.length }) }}</p>
+          </div>
+          <button type="button" class="overview-text-button" @click="dismissSetup">
+            {{ t('ui.home.setup.dismiss') }}
+          </button>
+        </div>
+        <div class="setup-progress" aria-hidden="true">
+          <span :style="{ width: `${(setupDone / setupSteps.length) * 100}%` }" />
+        </div>
+        <ol class="setup-steps">
+          <li v-for="step in setupSteps" :key="step.key">
+            <RouterLink class="setup-step" :class="{ 'setup-step--done': step.done }" :to="step.to">
+              <span class="setup-step__icon" aria-hidden="true">
+                <UiIcon :name="step.done ? 'check' : step.icon" :size="18" />
+              </span>
+              <span class="setup-step__copy">
+                <strong>{{ t(`ui.home.setup.${step.key}.title`) }}</strong>
+                <span>{{ t(`ui.home.setup.${step.key}.detail`) }}</span>
+              </span>
+              <span v-if="step.done" class="setup-step__done">{{ t('ui.home.setup.done') }}</span>
+              <UiIcon v-else name="chevron-right" :size="16" />
+            </RouterLink>
+          </li>
+        </ol>
+      </section>
+
+      <section v-if="apps" class="overview-panel" aria-labelledby="home-library-title">
+        <div class="overview-panel__heading">
+          <h2 id="home-library-title">{{ t('ui.home.library.title') }}</h2>
+          <RouterLink class="overview-detail-link" to="/library"
+            >{{ t('ui.home.library.see_all', { count: apps.length }) }}<UiIcon name="chevron-right"
+          /></RouterLink>
+        </div>
+        <ul v-if="shownApps.length" class="home-games">
+          <li v-for="app in shownApps" :key="appUuid(app)">
+            <RouterLink
+              class="home-game"
+              :to="{ name: 'application', params: { id: appUuid(app) } }"
+            >
+              <span class="home-game__art">
+                <img
+                  v-if="!failedCovers.has(appUuid(app))"
+                  :src="appCoverUrl(app)"
+                  alt=""
+                  loading="lazy"
+                  @error="coverFailed(app)"
+                />
+                <span v-else class="home-game__fallback" aria-hidden="true">{{
+                  appInitials(app)
+                }}</span>
+              </span>
+              <span class="home-game__name">{{ appName(app) || t('_common.unknown') }}</span>
+            </RouterLink>
+          </li>
+        </ul>
+        <EmptyState
+          v-else
+          compact
+          icon="library"
+          :title="t('ui.home.library.empty_title')"
+          :description="t('ui.home.library.empty_detail')"
+        >
+          <RouterLink class="button button--secondary" to="/library/new">
+            <UiIcon name="plus" />{{ t('ui.overview.actions.addApplication') }}
+          </RouterLink>
+        </EmptyState>
+      </section>
+
       <div class="overview-detail-grid">
-        <section class="overview-panel" aria-labelledby="host-metrics-title">
+        <section class="overview-panel" aria-labelledby="home-devices-title">
           <div class="overview-panel__heading">
-            <div>
-              <h2 id="host-metrics-title">{{ t('ui.overview.hostLoad.title') }}</h2>
-              <p :class="{ 'overview-stale': statsStale && hostStats }">
-                {{
-                  t(
-                    statsStale && hostStats
-                      ? 'ui.overview.hostLoad.staleDescription'
-                      : 'ui.overview.hostLoad.description',
-                  )
-                }}
-              </p>
-            </div>
-            <RouterLink class="overview-detail-link" to="/stats"
-              >{{ t('ui.overview.actions.viewDetails') }}<UiIcon name="chevron-right"
+            <h2 id="home-devices-title">{{ t('ui.home.devices.title') }}</h2>
+            <RouterLink class="overview-detail-link" to="/devices"
+              >{{ t('ui.overview.actions.manage') }}<UiIcon name="chevron-right"
             /></RouterLink>
           </div>
-          <dl v-if="hostStats" class="metric-grid">
-            <div
-              v-for="metric in metrics"
-              :key="metric.label"
-              :class="{ 'metric--unavailable': !validPercent(metric.value) }"
-            >
-              <dt>{{ metric.label }}</dt>
-              <dd>{{ percent(metric.value) }}</dd>
-              <div class="metric-track" aria-hidden="true">
-                <span
-                  :style="{ width: `${validPercent(metric.value) ? metric.value : 0}%` }"
-                  :data-high="validPercent(metric.value) && metric.value >= 95"
-                />
-              </div>
-            </div>
-          </dl>
+          <ul v-if="sortedDevices.length" class="home-devices">
+            <li v-for="device in sortedDevices.slice(0, 5)" :key="device.uuid">
+              <span class="home-device__icon" aria-hidden="true"
+                ><UiIcon name="devices" :size="18"
+              /></span>
+              <span class="home-device__name">{{ device.name || t('_common.unknown') }}</span>
+              <span class="home-device__status" :data-live="device.connected">{{
+                deviceStatus(device)
+              }}</span>
+            </li>
+          </ul>
           <EmptyState
-            v-else
+            v-else-if="devices"
             compact
-            icon="activity"
-            :title="t('ui.overview.hostLoad.unavailableTitle')"
-            :description="t('ui.overview.hostLoad.unavailableDescription')"
+            icon="devices"
+            :title="t('ui.home.devices.empty_title')"
+            :description="t('ui.home.devices.empty_detail')"
           />
-          <p
-            v-if="hostStats && hostStats.ram_total_bytes > 0 && hostStats.ram_used_bytes >= 0"
-            class="metric-footnote"
-          >
-            {{
-              t('ui.overview.hostLoad.memoryInUse', {
-                total: formatBytes(hostStats.ram_total_bytes, locale),
-                used: formatBytes(hostStats.ram_used_bytes, locale),
-              })
-            }}
-          </p>
-          <dl class="host-details" :aria-label="t('ui.overview.hostDetails')">
-            <div>
-              <dt>{{ t('ui.overview.processor') }}</dt>
-              <dd>{{ hostInfo?.cpu_model || t('ui.overview.unavailable') }}</dd>
-            </div>
-            <div>
-              <dt>{{ t('ui.overview.graphics') }}</dt>
-              <dd>{{ hostInfo?.gpu_model || t('ui.overview.unavailable') }}</dd>
-            </div>
-          </dl>
-        </section>
-
-        <section class="overview-panel workspace-panel" aria-labelledby="workspace-title">
-          <div class="overview-panel__heading">
-            <h2 id="workspace-title">{{ t('ui.overview.quickActions.title') }}</h2>
-          </div>
-          <RouterLink
-            v-for="action in quickActions"
-            :key="action.key"
-            class="workspace-link"
-            :to="action.to"
-          >
-            <span class="workspace-link__icon"><UiIcon :name="action.icon" :size="20" /></span>
-            <span class="workspace-link__copy"
-              ><strong>{{ t(`ui.overview.quickActions.${action.key}`) }}</strong
-              ><span>{{ t(`ui.overview.quickActions.${action.key}Detail`) }}</span></span
-            >
-            <UiIcon name="chevron-right" :size="16" />
+          <RouterLink class="button button--secondary home-devices__pair" to="/pair">
+            <UiIcon name="plus" />{{ t('ui.overview.actions.pairDevice') }}
           </RouterLink>
         </section>
+
+        <section class="overview-panel" aria-labelledby="home-help-title">
+          <div class="overview-panel__heading">
+            <h2 id="home-help-title">{{ t('ui.home.help.title') }}</h2>
+          </div>
+          <details v-if="recoverySupported" class="home-help__recovery">
+            <summary>
+              <UiIcon name="alert-triangle" :size="18" />
+              <span>
+                <strong>{{ t('ui.home.help.screen_stuck') }}</strong>
+                <span>{{ t('ui.home.help.screen_stuck_detail') }}</span>
+              </span>
+              <UiIcon name="chevron-down" :size="16" class="home-help__chevron" />
+            </summary>
+            <VirtualDisplayRecovery @recovered="refresh(true)" />
+          </details>
+          <nav class="home-help__links" :aria-label="t('ui.home.help.title')">
+            <RouterLink to="/logs"
+              ><UiIcon name="logs" :size="16" />{{ t('ui.home.help.logs') }}</RouterLink
+            >
+            <RouterLink to="/maintenance"
+              ><UiIcon name="help" :size="16" />{{ t('ui.home.help.maintenance') }}</RouterLink
+            >
+            <a
+              href="https://github.com/Nonary/Vibepollo/issues/new/choose"
+              target="_blank"
+              rel="noopener noreferrer"
+              ><UiIcon name="external-link" :size="16" />{{ t('ui.overview.actions.reportBug') }}</a
+            >
+          </nav>
+        </section>
       </div>
+
+      <section
+        v-if="nav.homePerformance"
+        class="overview-panel"
+        aria-labelledby="host-metrics-title"
+      >
+        <div class="overview-panel__heading">
+          <div>
+            <h2 id="host-metrics-title">{{ t('ui.overview.hostLoad.title') }}</h2>
+            <p :class="{ 'overview-stale': statsStale && hostStats }">
+              {{
+                t(
+                  statsStale && hostStats
+                    ? 'ui.overview.hostLoad.staleDescription'
+                    : 'ui.overview.hostLoad.description',
+                )
+              }}
+            </p>
+          </div>
+          <RouterLink class="overview-detail-link" to="/stats"
+            >{{ t('ui.overview.actions.viewDetails') }}<UiIcon name="chevron-right"
+          /></RouterLink>
+        </div>
+        <dl v-if="hostStats" class="metric-grid">
+          <div
+            v-for="metric in metrics"
+            :key="metric.label"
+            :class="{ 'metric--unavailable': !validPercent(metric.value) }"
+          >
+            <dt>{{ metric.label }}</dt>
+            <dd>{{ percent(metric.value) }}</dd>
+            <div class="metric-track" aria-hidden="true">
+              <span
+                :style="{ width: `${validPercent(metric.value) ? metric.value : 0}%` }"
+                :data-high="validPercent(metric.value) && metric.value >= 95"
+              />
+            </div>
+          </div>
+        </dl>
+        <EmptyState
+          v-else
+          compact
+          icon="activity"
+          :title="t('ui.overview.hostLoad.unavailableTitle')"
+          :description="t('ui.overview.hostLoad.unavailableDescription')"
+        />
+        <p
+          v-if="hostStats && hostStats.ram_total_bytes > 0 && hostStats.ram_used_bytes >= 0"
+          class="metric-footnote"
+        >
+          {{
+            t('ui.overview.hostLoad.memoryInUse', {
+              total: formatBytes(hostStats.ram_total_bytes, locale),
+              used: formatBytes(hostStats.ram_used_bytes, locale),
+            })
+          }}
+        </p>
+        <dl class="host-details" :aria-label="t('ui.overview.hostDetails')">
+          <div>
+            <dt>{{ t('ui.overview.processor') }}</dt>
+            <dd>{{ hostInfo?.cpu_model || t('ui.overview.unavailable') }}</dd>
+          </div>
+          <div>
+            <dt>{{ t('ui.overview.graphics') }}</dt>
+            <dd>{{ hostInfo?.gpu_model || t('ui.overview.unavailable') }}</dd>
+          </div>
+        </dl>
+      </section>
       <LinuxCaptureStatus
         v-if="system.metadata?.platform === 'linux'"
         :metadata="system.metadata"
@@ -528,12 +769,15 @@ onBeforeUnmount(() => {
           <strong>{{ system.metadata?.version || t('_common.unknown') }}</strong></span
         >
         <nav :aria-label="t('ui.overview.support')">
-          <a
-            href="https://github.com/Nonary/Vibepollo/issues/new/choose"
-            target="_blank"
-            rel="noopener noreferrer"
-            >{{ t('ui.overview.actions.reportBug') }}<UiIcon name="external-link" :size="14"
-          /></a>
+          <button
+            type="button"
+            class="overview-text-button"
+            @click="nav.setHomePerformance(!nav.homePerformance)"
+          >
+            <UiIcon name="activity" :size="14" />{{
+              t(nav.homePerformance ? 'ui.home.performance.hide' : 'ui.home.performance.show')
+            }}
+          </button>
           <a
             href="https://github.com/Nonary/Vibepollo/releases/latest"
             target="_blank"
@@ -737,52 +981,241 @@ onBeforeUnmount(() => {
   color: var(--vs-color-text-secondary);
   overflow-wrap: anywhere;
 }
-.workspace-panel {
-  padding-bottom: var(--vs-space-12);
-}
-.workspace-panel .overview-panel__heading {
-  margin-bottom: var(--vs-space-12);
-}
-.workspace-link {
-  display: flex;
+.overview-text-button {
+  display: inline-flex;
   align-items: center;
-  gap: var(--vs-space-16);
-  padding: var(--vs-space-16) 0;
+  gap: var(--vs-space-8);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--vs-color-text-muted);
+  font: inherit;
+  font-size: var(--vs-type-size-helper);
+  cursor: pointer;
+}
+.overview-text-button:hover {
+  color: var(--vs-color-accent-default);
+}
+.setup-progress {
+  height: 4px;
+  margin-top: var(--vs-space-16);
+  overflow: hidden;
+  border-radius: var(--vs-radius-pill);
+  background: var(--vs-color-border-subtle);
+}
+.setup-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--vs-color-status-success);
+  transition: width var(--vs-motion-duration-overlay);
+}
+.setup-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: var(--vs-space-12);
+  margin: var(--vs-space-20) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.setup-step {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  gap: var(--vs-space-12);
+  padding: var(--vs-space-16);
+  border: 1px solid var(--vs-color-border-subtle);
+  border-radius: var(--vs-radius-control);
   color: var(--vs-color-text-muted);
   text-decoration: none;
 }
-.workspace-link + .workspace-link {
-  border-top: 1px solid var(--vs-color-border-subtle);
+.setup-step:hover {
+  border-color: var(--vs-color-accent-default);
 }
-.workspace-link__icon {
+.setup-step__icon {
   display: grid;
   flex: none;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   place-items: center;
+  border-radius: 50%;
   background: var(--vs-color-bg-subtle);
-  border-radius: var(--vs-radius-control);
   color: var(--vs-color-text-secondary);
 }
-.workspace-link__copy {
+.setup-step--done .setup-step__icon {
+  background: color-mix(in srgb, var(--vs-color-status-success) 16%, transparent);
+  color: var(--vs-color-status-success);
+}
+.setup-step__copy {
+  display: grid;
   min-width: 0;
   flex: 1;
+  gap: 2px;
+  font-size: var(--vs-type-size-metadata);
 }
-.workspace-link strong {
-  display: block;
+.setup-step__copy strong {
   color: var(--vs-color-text-primary);
   font-size: var(--vs-type-size-control);
   font-weight: var(--vs-type-weight-medium);
 }
-.workspace-link__copy > span {
-  display: block;
-  margin-top: var(--vs-space-4);
-  font-size: var(--vs-type-size-metadata);
-  line-height: 20px;
+.setup-step--done .setup-step__copy strong {
+  color: var(--vs-color-text-secondary);
 }
-.workspace-link:hover strong,
-.workspace-link:hover > svg,
-.workspace-link:hover .workspace-link__icon {
+.setup-step__done {
+  color: var(--vs-color-status-success);
+  font-size: var(--vs-type-size-helper);
+}
+.home-games {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: var(--vs-space-16);
+  margin: var(--vs-space-20) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.home-game {
+  display: grid;
+  gap: var(--vs-space-8);
+  color: var(--vs-color-text-secondary);
+  text-decoration: none;
+}
+.home-game__art {
+  display: grid;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  place-items: center;
+  border: 1px solid var(--vs-color-border-subtle);
+  border-radius: var(--vs-game-card-radius, var(--vs-radius-card));
+  background: var(--vs-color-bg-subtle);
+  transition:
+    transform var(--vs-motion-duration-control),
+    border-color var(--vs-motion-duration-control);
+}
+.home-game__art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.home-game__fallback {
+  color: var(--vs-color-text-muted);
+  font-size: 28px;
+  font-weight: var(--vs-type-weight-medium);
+}
+.home-game:hover .home-game__art {
+  transform: translateY(-2px);
+  border-color: var(--vs-color-accent-default);
+}
+.home-game:hover .home-game__name {
+  color: var(--vs-color-text-primary);
+}
+.home-game__name {
+  overflow: hidden;
+  font-size: var(--vs-type-size-metadata);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-devices {
+  display: grid;
+  margin: var(--vs-space-12) 0 var(--vs-space-16);
+  padding: 0;
+  list-style: none;
+}
+.home-devices li {
+  display: flex;
+  align-items: center;
+  gap: var(--vs-space-12);
+  padding: var(--vs-space-12) 0;
+  font-size: var(--vs-type-size-control);
+}
+.home-devices li + li {
+  border-top: 1px solid var(--vs-color-border-subtle);
+}
+.home-device__icon {
+  display: grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: var(--vs-radius-control);
+  background: var(--vs-color-bg-subtle);
+  color: var(--vs-color-text-secondary);
+}
+.home-device__name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-device__status {
+  flex: none;
+  color: var(--vs-color-text-muted);
+  font-size: var(--vs-type-size-metadata);
+}
+.home-device__status[data-live='true'] {
+  color: var(--vs-color-status-success);
+}
+.home-devices__pair {
+  margin-top: var(--vs-space-16);
+}
+.home-help__recovery {
+  margin-top: var(--vs-space-16);
+  border: 1px solid var(--vs-color-border-subtle);
+  border-radius: var(--vs-radius-control);
+}
+.home-help__recovery summary {
+  display: flex;
+  align-items: center;
+  gap: var(--vs-space-12);
+  padding: var(--vs-space-12) var(--vs-space-16);
+  color: var(--vs-color-status-warning);
+  cursor: pointer;
+  list-style: none;
+}
+.home-help__recovery summary::-webkit-details-marker {
+  display: none;
+}
+.home-help__recovery summary > span {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 2px;
+  color: var(--vs-color-text-muted);
+  font-size: var(--vs-type-size-metadata);
+}
+.home-help__recovery summary strong {
+  color: var(--vs-color-text-primary);
+  font-size: var(--vs-type-size-control);
+  font-weight: var(--vs-type-weight-medium);
+}
+.home-help__chevron {
+  color: var(--vs-color-text-muted);
+  transition: transform var(--vs-motion-duration-control);
+}
+.home-help__recovery[open] .home-help__chevron {
+  transform: rotate(180deg);
+}
+.home-help__recovery :deep(.display-recovery) {
+  border: 0;
+  border-top: 1px solid var(--vs-color-border-subtle);
+  border-radius: 0;
+  background: none;
+}
+.home-help__links {
+  display: grid;
+  gap: var(--vs-space-4);
+  margin-top: var(--vs-space-12);
+}
+.home-help__links a {
+  display: flex;
+  align-items: center;
+  gap: var(--vs-space-12);
+  padding: var(--vs-space-8) 0;
+  color: var(--vs-color-text-secondary);
+  font-size: var(--vs-type-size-control);
+  text-decoration: none;
+}
+.home-help__links a:hover {
   color: var(--vs-color-accent-default);
 }
 .overview-page :deep(.linux-capture) {
@@ -846,6 +1279,10 @@ onBeforeUnmount(() => {
   .metric-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--vs-space-24);
+  }
+  .home-games {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--vs-space-12);
   }
 }
 @media (max-width: 359px) {

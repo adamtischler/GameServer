@@ -32,7 +32,7 @@ test('a paused host opens the UI while display metadata is stalled and can retry
 
   await page.goto('/v2/');
   // The shell must open before the five-second status-request timeout.
-  await expect(page.getByRole('heading', { name: 'Host performance', exact: true })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Help', exact: true })).toBeVisible({
     timeout: 3000,
   });
   await expect(page.locator('.boot-screen')).toHaveCount(0);

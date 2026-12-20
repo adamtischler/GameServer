@@ -6,7 +6,7 @@ Both leave the installed Vibepollo (`ApolloService`, `C:\Program Files\Apollo`) 
 | What | Where | Ports | Config / login |
 |---|---|---|---|
 | Installed Vibepollo (the real one) | `C:\Program Files\Apollo` | 47984-48010, web UI https://localhost:47990 | `C:\Program Files\Apollo\config`, your normal login |
-| **Dev host** = our build | `build\sunshine.exe` | 57984-58010, web UI https://localhost:57990 | `build\config` (git-ignored); test login in `build\config\dev-login.txt` |
+| **Dev host** = our build | `build\sunshine.exe` | 57984-58010, web UI https://localhost:57990 | `build\config` (git-ignored); **its own login**: test login in `build\config\dev-login.txt`, or set yours with `dev\host.ps1 login` |
 | **UI dev server** (Vite, hot reload) | `src_assets\common\assets\web` | http://127.0.0.1:5174/v2/ (-> dev host), :5173 (-> installed) | uses the backend's login |
 
 ## UI changes (seconds per iteration)

@@ -712,14 +712,15 @@ test('overview leads with readiness and keeps display guidance available on dema
   await host(page);
   await page.goto('/v2/');
   await expect(page.getByRole('heading', { name: 'Ready to stream' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Pair a device', exact: true })).toHaveAttribute(
+  const hero = page.locator('.readiness-panel');
+  await expect(hero.getByRole('link', { name: 'Pair a device', exact: true })).toHaveAttribute(
     'href',
     '/v2/pair',
   );
   await expect(page.locator('.linux-capture')).not.toHaveAttribute('open', '');
   await page.locator('.linux-capture > summary').click();
   await expect(page.locator('.linux-capture__body')).toBeVisible();
-  await page.getByRole('link', { name: 'Pair a device', exact: true }).click();
+  await hero.getByRole('link', { name: 'Pair a device', exact: true }).click();
   await expect(page.locator('.nav-link[aria-current="page"]')).toHaveText('Devices');
 });
 
@@ -736,6 +737,49 @@ test('overview shows repair guidance when display setup is unavailable', async (
   ).toBeVisible();
 });
 
+test('home keeps host performance hidden until the user turns it on', async ({ page }) => {
+  await host(page);
+  await page.goto('/v2/');
+  await expect(page.getByRole('heading', { name: 'Ready to stream' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Host performance', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show host performance', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Host performance', exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Host performance', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Hide host performance', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Host performance', exact: true })).toHaveCount(0);
+});
+
+test('sidebar starts simple and the customize dialog moves pages in and out', async ({ page }) => {
+  await host(page);
+  await page.goto('/v2/');
+  const sidebar = page.getByRole('complementary', { name: 'Primary navigation' });
+  const shown = sidebar.locator('.nav-group:not(.nav-group--more) .nav-link');
+  await expect(shown).toHaveText(['Home', 'Library', 'Devices', 'Settings']);
+  await expect(sidebar.getByRole('link', { name: 'Logs', exact: true })).toHaveCount(0);
+  await sidebar.getByRole('button', { name: 'More', exact: true }).click();
+  await expect(sidebar.getByRole('link', { name: 'Logs', exact: true })).toBeVisible();
+
+  await sidebar.getByRole('button', { name: 'Customize sidebar', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Customize sidebar' });
+  await dialog.getByLabel('Statistics', { exact: true }).selectOption('show');
+  await dialog.getByLabel('Logs', { exact: true }).selectOption('hidden');
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(shown).toHaveText(['Home', 'Library', 'Devices', 'Statistics', 'Settings']);
+  await expect(sidebar.getByRole('link', { name: 'Logs', exact: true })).toHaveCount(0);
+
+  // Hidden pages still open from their address, and the choice survives a reload.
+  await page.goto('/v2/logs');
+  await expect(page).toHaveURL(/\/v2\/logs$/);
+  await expect(shown).toHaveText(['Home', 'Library', 'Devices', 'Statistics', 'Settings']);
+
+  await sidebar.getByRole('button', { name: 'Customize sidebar', exact: true }).click();
+  await dialog.getByRole('button', { name: /^Everything/ }).click();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(shown).toHaveCount(10);
+  await expect(sidebar.getByRole('button', { name: 'More', exact: true })).toHaveCount(0);
+});
+
 test('unknown readiness and unavailable utilization do not render as successful measurements', async ({
   page,
 }) => {
@@ -744,6 +788,8 @@ test('unknown readiness and unavailable utilization do not render as successful 
   await localRoute(page, '**/api/host/stats', (route) =>
     route.fulfill({ json: { cpu_percent: -1, gpu_percent: null } }),
   );
+  // Host performance is opt-in on Home.
+  await page.addInitScript(() => localStorage.setItem('vibepollo.home.performance', 'true'));
   await page.goto('/v2/');
   await expect(page.locator('.readiness-panel')).toHaveAttribute('data-tone', 'neutral');
   await expect(page.locator('.metric-grid dd')).toHaveText([
@@ -874,6 +920,8 @@ test('a failed performance refresh retains the sample and visibly marks it as st
           json: { cpu_percent: 12, gpu_percent: 8, ram_percent: 24, vram_percent: 11 },
         }),
   );
+  // Host performance is opt-in on Home.
+  await page.addInitScript(() => localStorage.setItem('vibepollo.home.performance', 'true'));
   await page.goto('/v2/');
   await expect(page.locator('.metric-grid dd').first()).toHaveText('12%');
   unavailable = true;

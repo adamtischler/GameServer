@@ -4,7 +4,9 @@ import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 
 import { UiIcon } from '@/components/ui';
+import { useNavigationStore } from '@/stores/navigation';
 import { useSystemStore } from '@/stores/system';
+import SidebarCustomizeDialog from './SidebarCustomizeDialog.vue';
 import UpdateNotice from './UpdateNotice.vue';
 
 const system = useSystemStore();
@@ -19,33 +21,13 @@ const compactNavigation = computed(
   () => !isMobile.value && (isCompact.value || system.navCollapsed),
 );
 
-const navigationGroups = [
-  {
-    labelKey: 'ui.shell.workspace',
-    items: [
-      { labelKey: 'ui.nav.overview', icon: 'overview', to: '/' },
-      { labelKey: 'ui.nav.library', icon: 'library', to: '/library' },
-      { labelKey: 'ui.nav.devices', icon: 'devices', to: '/devices' },
-      { labelKey: 'ui.nav.browser_stream', icon: 'play', to: '/stream' },
-    ],
-  },
-  {
-    labelKey: 'ui.shell.monitor',
-    items: [
-      { labelKey: 'ui.nav.stats', icon: 'activity', to: '/stats' },
-      { labelKey: 'ui.nav.logs', icon: 'logs', to: '/logs' },
-    ],
-  },
-  {
-    labelKey: 'ui.shell.manage',
-    items: [
-      { labelKey: 'ui.nav.settings', icon: 'settings', to: '/settings' },
-      { labelKey: 'ui.nav.integrations', icon: 'integrations', to: '/integrations' },
-      { labelKey: 'ui.nav.api_tokens', icon: 'key', to: '/api-tokens' },
-      { labelKey: 'ui.nav.maintenance', icon: 'help', to: '/maintenance' },
-    ],
-  },
-] as const;
+const nav = useNavigationStore();
+// Pages the user chose to show, in their groups; "More" holds the rest (see Customize sidebar).
+const navigationGroups = computed(() =>
+  nav.shownGroups.map((entry) => ({ labelKey: `ui.shell.${entry.group}`, items: entry.pages })),
+);
+const moreHasCurrent = computed(() => nav.morePages.some((page) => isCurrent(page.to)));
+const moreExpanded = computed(() => nav.moreOpen || moreHasCurrent.value);
 const themes = [
   { value: 'light', icon: 'sun' },
   { value: 'dark', icon: 'moon' },
@@ -210,7 +192,7 @@ onBeforeUnmount(() => {
         <div v-for="group in navigationGroups" :key="group.labelKey" class="nav-group">
           <p class="nav-group__label sidebar__label">{{ t(group.labelKey) }}</p>
           <ul class="nav-list">
-            <li v-for="item in group.items" :key="item.to">
+            <li v-for="item in group.items" :key="item.id">
               <RouterLink
                 class="nav-link"
                 :class="{ 'nav-link--current': isCurrent(item.to) }"
@@ -221,6 +203,53 @@ onBeforeUnmount(() => {
                 <UiIcon :name="item.icon" :size="18" />
                 <span class="sidebar__label">{{ t(item.labelKey) }}</span>
               </RouterLink>
+            </li>
+          </ul>
+        </div>
+
+        <div class="nav-group nav-group--more">
+          <ul class="nav-list">
+            <li v-if="nav.morePages.length">
+              <button
+                class="nav-link nav-more-toggle"
+                type="button"
+                :aria-expanded="moreExpanded"
+                :title="t('ui.sidebar_prefs.more')"
+                @click="nav.toggleMore"
+              >
+                <UiIcon name="more" :size="18" />
+                <span class="sidebar__label">{{ t('ui.sidebar_prefs.more') }}</span>
+                <UiIcon
+                  :name="moreExpanded ? 'chevron-down' : 'chevron-right'"
+                  :size="14"
+                  class="nav-more-toggle__chevron sidebar__label"
+                />
+              </button>
+            </li>
+            <template v-if="moreExpanded">
+              <li v-for="item in nav.morePages" :key="item.id" class="nav-more-item">
+                <RouterLink
+                  class="nav-link"
+                  :class="{ 'nav-link--current': isCurrent(item.to) }"
+                  :to="item.to"
+                  :aria-current="isCurrent(item.to) ? 'page' : undefined"
+                  :title="t(item.labelKey)"
+                >
+                  <UiIcon :name="item.icon" :size="18" />
+                  <span class="sidebar__label">{{ t(item.labelKey) }}</span>
+                </RouterLink>
+              </li>
+            </template>
+            <li>
+              <button
+                class="nav-link nav-customize"
+                type="button"
+                :title="t('ui.sidebar_prefs.title')"
+                @click="nav.customizeOpen = true"
+              >
+                <UiIcon name="edit" :size="16" />
+                <span class="sidebar__label">{{ t('ui.sidebar_prefs.customize') }}</span>
+              </button>
             </li>
           </ul>
         </div>
@@ -299,5 +328,6 @@ onBeforeUnmount(() => {
       <UpdateNotice />
       <slot />
     </main>
+    <SidebarCustomizeDialog />
   </div>
 </template>

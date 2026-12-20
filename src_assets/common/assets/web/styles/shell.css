@@ -345,3 +345,32 @@
     border-color: Highlight;
   }
 }
+
+/* Sidebar "More" group and "Customize sidebar" link (stores/navigation.ts). */
+.nav-group--more {
+  margin-top: var(--vs-space-16);
+  padding-top: var(--vs-space-12);
+  border-top: 1px solid var(--vs-color-border-subtle);
+}
+.nav-more-toggle,
+.nav-customize {
+  width: 100%;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+.nav-more-toggle__chevron {
+  margin-left: auto;
+  color: var(--vs-color-text-muted);
+}
+.nav-more-item .nav-link {
+  padding-left: var(--vs-space-24);
+}
+.app-shell--collapsed .nav-more-item .nav-link {
+  padding-left: var(--vs-space-12);
+}
+.nav-customize {
+  color: var(--vs-color-text-muted);
+  font-size: 13px;
+}

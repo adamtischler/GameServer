@@ -40,7 +40,13 @@ async function host(
   return calls;
 }
 
+// Home keeps recovery folded under Help so it doesn't greet every visit.
+async function openRecovery(page: Page) {
+  await page.getByText('Screen stuck after streaming?', { exact: true }).click();
+}
+
 async function confirmRecovery(page: Page) {
+  await openRecovery(page);
   await page.getByRole('button', { name: 'Terminate virtual screen', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('Streams using them will lose video.');
   await page
@@ -55,11 +61,13 @@ for (const platform of ['linux', 'windows']) {
   }) => {
     const calls = await host(page, platform);
     await page.goto('/v2/');
+    await openRecovery(page);
     await expect(
       page.getByText('Know how to recover your PC screen', { exact: true }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Got it', exact: true }).click();
     await page.reload();
+    await openRecovery(page);
     await expect(
       page.getByRole('button', { name: 'Terminate virtual screen', exact: true }),
     ).toBeVisible();
@@ -67,7 +75,11 @@ for (const platform of ['linux', 'windows']) {
       0,
     );
     expect(calls).toHaveLength(0);
-    await confirmRecovery(page);
+    await page.getByRole('button', { name: 'Terminate virtual screen', exact: true }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Terminate virtual screen', exact: true })
+      .click();
     await expect(page.getByRole('status')).toContainText(
       'saved physical display layout was restored',
     );
@@ -78,6 +90,7 @@ for (const platform of ['linux', 'windows']) {
 test('cancelling the recovery dialog never sends a termination request', async ({ page }) => {
   const calls = await host(page);
   await page.goto('/v2/');
+  await openRecovery(page);
   await page.getByRole('button', { name: 'Terminate virtual screen', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByRole('dialog')).not.toBeVisible();
@@ -87,7 +100,8 @@ test('cancelling the recovery dialog never sends a termination request', async (
 test('unsupported hosts do not advertise display termination', async ({ page }) => {
   await host(page, 'macos');
   await page.goto('/v2/');
-  await expect(page.getByRole('heading', { name: 'Host performance', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Help', exact: true })).toBeVisible();
+  await expect(page.getByText('Screen stuck after streaming?', { exact: true })).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Terminate virtual screen', exact: true }),
   ).toHaveCount(0);
@@ -152,7 +166,11 @@ test('network failures leave recovery available for another attempt', async ({ p
   await confirmRecovery(page);
   await expect(page.getByRole('status')).toContainText('termination could not be confirmed');
   await page.unroute('**/api/display/terminate_virtual');
-  await confirmRecovery(page);
+  await page.getByRole('button', { name: 'Terminate virtual screen', exact: true }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Terminate virtual screen', exact: true })
+    .click();
   await expect(page.getByRole('status')).toContainText(
     'saved physical display layout was restored',
   );

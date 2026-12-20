@@ -1,5 +1,89 @@
 {
   "ui": {
+    "home": {
+      "library": {
+        "title": "Your library",
+        "see_all": "See all ({count})",
+        "empty_title": "No games yet",
+        "empty_detail": "Add games and apps so your devices can launch them."
+      },
+      "devices": {
+        "title": "Your devices",
+        "empty_title": "No devices paired yet",
+        "empty_detail": "Pair Moonlight on your phone, TV, tablet or another PC to start streaming."
+      },
+      "setup": {
+        "title": "Get set up",
+        "progress": "{done} of {total} done",
+        "dismiss": "Hide",
+        "done": "Done",
+        "pair": {
+          "title": "Pair a device",
+          "detail": "Connect Moonlight on your phone, TV, tablet or PC."
+        },
+        "games": {
+          "title": "Add your games",
+          "detail": "Choose what you want to play from this PC."
+        },
+        "stream": {
+          "title": "Start your first stream",
+          "detail": "Open Moonlight, or try it right in this browser."
+        }
+      },
+      "help": {
+        "title": "Help",
+        "screen_stuck": "Screen stuck after streaming?",
+        "screen_stuck_detail": "Turn off the virtual screen and bring back your monitor.",
+        "logs": "View the host log",
+        "maintenance": "Maintenance and recovery"
+      },
+      "performance": {
+        "show": "Show host performance",
+        "hide": "Hide host performance"
+      }
+    },
+    "sidebar_prefs": {
+      "title": "Customize sidebar",
+      "customize": "Customize sidebar",
+      "description": "Choose which pages appear in the sidebar. Pages in More stay one click away; hidden pages still open from their address.",
+      "save": "Save",
+      "more": "More",
+      "always": "Always shown",
+      "presets_label": "Presets",
+      "home_heading": "Home page",
+      "home_performance": "Show host performance",
+      "home_performance_detail": "CPU, GPU and memory use on the Home page.",
+      "note": "Saved in this browser only, so each device can show a different amount.",
+      "preset": {
+        "simple": {
+          "label": "Simple",
+          "description": "Home, Library, Devices and Settings. Everything else in More."
+        },
+        "everything": {
+          "label": "Everything",
+          "description": "Every page in the sidebar, for power users."
+        }
+      },
+      "placement": {
+        "show": "Show",
+        "more": "In More",
+        "hidden": "Hidden"
+      },
+      "pages": {
+        "overview": "Status and quick actions",
+        "library": "Games and apps you can stream",
+        "devices": "Paired Moonlight devices",
+        "browser_stream": "Play in this browser, no app needed",
+        "stats": "Performance and past sessions",
+        "logs": "Host log for troubleshooting",
+        "settings": "Display, audio, input and more",
+        "integrations": "Playnite, Steam and frame limiters",
+        "api_tokens": "Access tokens for scripts and tools",
+        "maintenance": "Recovery, restarts and diagnostics"
+      },
+      "settings_title": "Sidebar and pages",
+      "settings_description": "Show only the pages you use. Everything else stays in More."
+    },
     "app": {
       "connecting": "Connecting to this host...",
       "skip_to_content": "Skip to main content"
@@ -1138,7 +1222,7 @@
       "library": "Library",
       "logs": "Logs",
       "maintenance": "Maintenance",
-      "overview": "Overview",
+      "overview": "Home",
       "stats": "Statistics",
       "settings": "Settings"
     },
@@ -1337,7 +1421,7 @@
       "refreshing": "Refreshing",
       "remoteStream": "Remote stream",
       "sessions": "Sessions",
-      "title": "Overview",
+      "title": "Home",
       "unavailable": "Unavailable",
       "updated": "Updated {time}",
       "updates": {
