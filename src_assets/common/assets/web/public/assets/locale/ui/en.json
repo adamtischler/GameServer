@@ -43,6 +43,7 @@
       }
     },
     "sidebar_prefs": {
+      "dashboard_title": "Dashboard",
       "title": "Customize sidebar",
       "customize": "Customize sidebar",
       "description": "Choose which pages appear in the sidebar. Pages in More stay one click away; hidden pages still open from their address.",
@@ -790,6 +791,15 @@
         "synchronizedCount": "{count} selected for synchronization",
         "unknownGame": "Steam game {id}"
       },
+      "xbox": {
+        "name": "Xbox app games",
+        "description": "Finds games installed through the Xbox app, Microsoft Store and PC Game Pass for the signed-in Windows user, and adds them to the library with their tile art.",
+        "syncing": "Syncing",
+        "gameCount": "{count} games installed",
+        "excludedCount": "{count} left out of the library",
+        "manageInLibrary": "Choose which Xbox games are in the library",
+        "statusFailed": "Unable to read Xbox app games."
+      },
       "lutris": {
         "advancedSettings": "Advanced provider overlap",
         "autoSync": "Synchronize installed games automatically",
@@ -869,7 +879,7 @@
         "removePlaynite": "Remove Playnite entries",
         "showMore": "Show more",
         "tryAgain": "Try again",
-        "sources": "Manage sources"
+        "sources": "More sources"
       },
       "alerts": {
         "unavailable": "Library unavailable"
@@ -897,7 +907,8 @@
         "description": "This removes the application from every streaming client. It does not delete the executable from disk.",
         "errorTitle": "Delete failed",
         "fallbackName": "application",
-        "title": "Delete {name}?"
+        "title": "Delete {name}?",
+        "syncedDescription": "It was added automatically from {source}, so it is also left out of future syncs. You can bring it back with Choose games on the {source} card."
       },
       "empty": {
         "description": "Add an application to make it available to your streaming clients.",
@@ -927,6 +938,39 @@
       },
       "progress": {
         "shown": "{visible} of {total} shown"
+      },
+      "filters": {
+        "all": "All",
+        "label": "Filter by source"
+      },
+      "sources": {
+        "region": "Game sources",
+        "counts": "{library} in library, {installed} installed",
+        "automatic": "syncing automatically",
+        "manual": "not syncing",
+        "recentOnly": "syncing recently played",
+        "auto": "Sync automatically",
+        "autoLabel": "Sync {source} games automatically",
+        "autoHint": "Adds games when you install them and removes them when you uninstall them",
+        "choose": "Choose games",
+        "chooseLabel": "Choose {source} games",
+        "chooseTitle": "{source} games on this PC",
+        "chooseDescription": "Turn on the games you want to stream. Games you turn off stay out of the library, even after a sync.",
+        "searchLabel": "Search games",
+        "selectAll": "Select all",
+        "selectNone": "Select none",
+        "listLabel": "{source} games",
+        "noGames": "No {source} games are installed on this PC.",
+        "chosenCount": "{count} of {total} in library",
+        "keepInSync": "Keep in sync when I install or uninstall games",
+        "save": "Save",
+        "saving": "Saving",
+        "saveFailed": "Could not update {source} games. Try again.",
+        "loadGamesFailed": "Could not list {source} games.",
+        "unavailable": {
+          "steam": "Steam is not installed on this PC.",
+          "xbox": "Sign in to Windows to find Xbox app games."
+        }
       },
       "providers": {
         "custom": "Custom",
@@ -1212,7 +1256,10 @@
       }
     },
     "updates": {
-      "available": "Vibepollo {version} is available"
+      "available": "Vibepollo {version} is available",
+      "stop_notices": "Stop update notices",
+      "notices_title": "Update notices",
+      "notices_description": "Show a banner when a new Vibepollo version is out. Maintenance can always check for updates."
     },
     "nav": {
       "api_tokens": "API tokens",

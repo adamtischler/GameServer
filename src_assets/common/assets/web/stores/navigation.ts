@@ -122,6 +122,7 @@ export const NAV_GROUPS: readonly NavGroup[] = ['workspace', 'monitor', 'manage'
 const STORAGE_KEY = 'vibepollo.sidebar.v1';
 const MORE_OPEN_KEY = 'vibepollo.sidebar.more-open';
 const HOME_PERFORMANCE_KEY = 'vibepollo.home.performance';
+const UPDATE_NOTICES_KEY = 'vibepollo.updates.notices';
 
 export type NavPlacements = Record<string, NavPlacement>;
 
@@ -167,6 +168,8 @@ export const useNavigationStore = defineStore('navigation', () => {
   const customizeOpen = ref(false);
   // CPU/GPU/memory tiles on Home: off by default, most people never need them.
   const homePerformance = ref(localStorage.getItem(HOME_PERFORMANCE_KEY) === 'true');
+  // The "new version" banner on every page; people who update on their own schedule can turn it off.
+  const updateNotices = ref(localStorage.getItem(UPDATE_NOTICES_KEY) !== 'false');
 
   const shownPages = computed(() =>
     NAV_PAGES.filter((page) => placements.value[page.id] === 'show'),
@@ -195,6 +198,11 @@ export const useNavigationStore = defineStore('navigation', () => {
     localStorage.setItem(HOME_PERFORMANCE_KEY, String(value));
   }
 
+  function setUpdateNotices(value: boolean): void {
+    updateNotices.value = value;
+    localStorage.setItem(UPDATE_NOTICES_KEY, String(value));
+  }
+
   function toggleMore(): void {
     moreOpen.value = !moreOpen.value;
     localStorage.setItem(MORE_OPEN_KEY, String(moreOpen.value));
@@ -205,11 +213,13 @@ export const useNavigationStore = defineStore('navigation', () => {
     moreOpen,
     customizeOpen,
     homePerformance,
+    updateNotices,
     shownPages,
     morePages,
     shownGroups,
     save,
     setHomePerformance,
+    setUpdateNotices,
     toggleMore,
   };
 });

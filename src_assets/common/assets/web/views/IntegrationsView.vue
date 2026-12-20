@@ -79,6 +79,14 @@ interface SteamGame {
   playtime_minutes?: number;
 }
 
+interface XboxStatus {
+  available?: boolean;
+  enabled?: boolean;
+  auto_sync?: boolean;
+  game_count?: number;
+  excluded_game_count?: number;
+}
+
 interface LutrisStatus {
   enabled?: boolean;
   available?: boolean;
@@ -152,7 +160,7 @@ interface LibraryApp {
   'remote-monitor-profile'?: unknown;
 }
 
-type IntegrationId = 'steam' | 'lutris' | 'mangohud' | 'playnite' | 'rtss' | 'lossless' | 'vigem' | 'vulkan';
+type IntegrationId = 'steam' | 'xbox' | 'lutris' | 'mangohud' | 'playnite' | 'rtss' | 'lossless' | 'vigem' | 'vulkan';
 type SteamGameFilter = 'all' | 'included' | 'excluded';
 type PendingAction =
   | 'playnite-install'
@@ -186,6 +194,7 @@ const steamExclusionDraft = ref<Set<string>>(new Set());
 const steamExclusionOriginal = ref<Set<string>>(new Set());
 const steamExclusionsSaving = ref(false);
 const lutris = ref<LutrisStatus | null>(null);
+const xbox = ref<XboxStatus | null>(null);
 const lutrisGames = ref<LutrisGame[]>([]);
 const lutrisGamesLoading = ref(false);
 const lutrisGamesError = ref('');
@@ -483,6 +492,9 @@ async function load(preserveNotice = false): Promise<void> {
 
   const steamResult = providerSupported(system.metadata, 'steam')
     ? (await Promise.allSettled([apiGet<SteamStatus>('/api/steam/status')]))[0] : undefined;
+  const xboxResult = providerSupported(system.metadata, 'xbox')
+    ? (await Promise.allSettled([apiGet<XboxStatus>('/api/xbox/status')]))[0]
+    : undefined;
   const lutrisResult = providerSupported(system.metadata, 'lutris')
     ? (await Promise.allSettled([apiGet<LutrisStatus>('/api/lutris/status')]))[0]
     : undefined;
@@ -505,6 +517,8 @@ async function load(preserveNotice = false): Promise<void> {
   if (steamResult?.status === 'fulfilled') steam.value = steamResult.value;
   else if (steamResult) nextErrors.steam = message(steamResult.reason, t('ui.integrations.errors.steamStatus'));
 
+  if (xboxResult?.status === 'fulfilled') xbox.value = xboxResult.value;
+  else if (xboxResult) nextErrors.xbox = message(xboxResult.reason, t('ui.integrations.xbox.statusFailed'));
   if (lutrisResult?.status === 'fulfilled') lutris.value = lutrisResult.value;
   else if (lutrisResult)
     nextErrors.lutris = message(lutrisResult.reason, t('ui.integrations.errors.lutrisStatus'));
@@ -633,6 +647,29 @@ function steamSummary(): IntegrationSummary {
       value.importable_game_count !== undefined
         ? t('ui.integrations.steam.synchronizedCount', { count: value.importable_game_count })
         : '',
+    ].filter(Boolean),
+  };
+}
+
+function xboxSummary(): IntegrationSummary {
+  const value = xbox.value;
+  const name = t('ui.integrations.xbox.name');
+  const description = t('ui.integrations.xbox.description');
+  if (!value) return failedSummary('xbox', name, description);
+  const syncing = value.enabled !== false && value.auto_sync === true;
+  return {
+    id: 'xbox',
+    name,
+    description,
+    status: !value.available
+      ? t('ui.integrations.status.notDetected')
+      : syncing
+        ? t('ui.integrations.xbox.syncing')
+        : t('ui.integrations.status.ready'),
+    tone: !value.available ? 'warning' : syncing ? 'success' : 'neutral',
+    details: [
+      value.game_count !== undefined ? t('ui.integrations.xbox.gameCount', { count: value.game_count }) : '',
+      value.excluded_game_count ? t('ui.integrations.xbox.excludedCount', { count: value.excluded_game_count }) : '',
     ].filter(Boolean),
   };
 }
@@ -866,6 +903,7 @@ const summaries = computed(() => {
   if (isWindows.value) {
     return [
       ...(providerSupported(system.metadata, 'steam') ? [steamSummary()] : []),
+      ...(providerSupported(system.metadata, 'xbox') ? [xboxSummary()] : []),
       playniteSummary(),
       rtssSummary(),
       losslessSummary(),
@@ -1354,7 +1392,7 @@ function libraryRequest(
         <span class="integration-row__icon" aria-hidden="true">
           <UiIcon
             :name="
-              summary.id === 'vigem' || summary.id === 'steam'
+              summary.id === 'vigem' || summary.id === 'steam' || summary.id === 'xbox'
                 ? 'gamepad'
                 : summary.id === 'playnite'
                   ? 'library'
@@ -1380,6 +1418,9 @@ function libraryRequest(
             {{ t('ui.integrations.steam.linuxForced') }}
           </p>
           <p class="integration-row__description">{{ summary.description }}</p>
+          <p v-if="summary.id === 'xbox'" class="integration-row__description">
+            <RouterLink to="/library">{{ t('ui.integrations.xbox.manageInLibrary') }}</RouterLink>
+          </p>
           <section
             v-if="summary.id === 'steam'"
             class="integration-settings"

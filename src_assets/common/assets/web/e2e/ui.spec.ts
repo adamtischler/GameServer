@@ -886,6 +886,92 @@ test('library placeholders preserve search, keyboard selection, and list prefere
   await expect(page.getByRole('searchbox', { name: 'Search applications' })).toHaveValue('dolphin');
 });
 
+test('library sources choose Xbox games and keep removed games out of later syncs', async ({
+  page,
+}) => {
+  const patches = await host(page, 'windows', {}, true, { steam: true, xbox: true });
+  let apps: Record<string, unknown>[] = [
+    {
+      uuid: 'x1',
+      name: 'Halo Infinite',
+      'xbox-aumid': 'Halo_1!Game',
+      'xbox-managed': 'auto',
+      'image-path': 'C:/config/covers/xbox/Halo_1_Game.png',
+    },
+    { uuid: 'c1', name: 'Desktop', cmd: 'desktop' },
+  ];
+  const syncs: string[] = [];
+  await localRoute(page, '**/api/apps', (route) => route.fulfill({ json: { apps } }));
+  await localRoute(page, '**/api/apps/x1', (route) => {
+    apps = apps.filter((app) => app.uuid !== 'x1');
+    return route.fulfill({ json: { status: true, removed: 1 } });
+  });
+  await localRoute(page, '**/api/apps/x1/cover*', (route) =>
+    route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQI12P4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    }),
+  );
+  await localRoute(page, '**/api/xbox/status', (route) =>
+    route.fulfill({
+      json: { available: true, enabled: true, auto_sync: false, game_count: 2, exclude_games: [] },
+    }),
+  );
+  await localRoute(page, '**/api/xbox/games', (route) =>
+    route.fulfill({
+      json: {
+        games: [
+          { aumid: 'Halo_1!Game', name: 'Halo Infinite', has_logo: false, excluded: false },
+          { aumid: 'Forza_1!App', name: 'Forza Horizon', has_logo: false, excluded: false },
+        ],
+      },
+    }),
+  );
+  await localRoute(page, '**/api/xbox/force_sync', (route) => {
+    syncs.push('xbox');
+    return route.fulfill({ json: { status: true } });
+  });
+
+  await page.goto('/v2/library');
+  const sources = page.getByRole('region', { name: 'Game sources' });
+  await expect(sources.getByText('1 in library, 2 installed · not syncing')).toBeVisible();
+  await expect(page.locator('.library-item__art--square')).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Xbox 1', exact: true }).click();
+  await expect(page).toHaveURL(/[?&]source=xbox(?:&|$)/);
+  await expect(page.locator('[data-library-item]')).toHaveCount(1);
+  await page.getByRole('button', { name: 'All 2', exact: true }).click();
+  await expect(page.locator('[data-library-item]')).toHaveCount(2);
+
+  await page.getByRole('button', { name: 'Choose Xbox games' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Xbox games on this PC' });
+  await expect(dialog.getByText('2 of 2 in library')).toBeVisible();
+  await dialog.getByRole('checkbox', { name: 'Forza Horizon' }).uncheck({ force: true });
+  await expect(dialog.getByText('1 of 2 in library')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(patches).toContainEqual({
+    xbox_enabled: true,
+    xbox_auto_sync: true,
+    xbox_exclude_games: [{ id: 'Forza_1!App', name: 'Forza Horizon' }],
+  });
+  expect(syncs).toEqual(['xbox']);
+
+  await page.getByRole('option', { name: 'Halo Infinite' }).hover();
+  await page.getByRole('button', { name: 'More actions for Halo Infinite' }).click();
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: 'Delete Halo Infinite?' });
+  await expect(confirm.getByText(/left out of future syncs/)).toBeVisible();
+  await confirm.getByRole('button', { name: 'Delete application', exact: true }).click();
+  await expect(page.getByRole('option', { name: 'Halo Infinite' })).toHaveCount(0);
+  expect(patches).toContainEqual({
+    xbox_exclude_games: [{ id: 'Halo_1!Game', name: 'Halo Infinite' }],
+  });
+});
+
 for (const width of [320, 390, 768, 1100, 1440]) {
   test(`main workflows reflow without horizontal scrolling at ${width}px`, async ({
     page,
@@ -1418,12 +1504,15 @@ async function settleUpdaterRendering(page: Page) {
   ));
 }
 
-test('Linux shows an automatic update notice across pages and retries failed checks', async ({
+test('Linux update notices stay silent when a check fails and appear on the next check', async ({
   page,
 }) => {
+  await page.clock.install();
   await host(page);
   let unavailable = true;
+  let calls = 0;
   await page.route('https://api.github.com/repos/Nonary/Vibepollo/releases?**', async (route) => {
+    calls++;
     await route.fulfill(
       unavailable
         ? { status: 403, json: { message: 'API rate limit exceeded' } }
@@ -1441,18 +1530,57 @@ test('Linux shows an automatic update notice across pages and retries failed che
     );
   });
   await page.goto('/v2/');
+  await expect.poll(() => calls).toBe(1);
   const notice = page.locator('.update-notice');
-  await expect(
-    notice.getByText('Release information is unavailable. Try again later.'),
-  ).toBeVisible();
+  await expect(notice).toHaveCount(0);
+  await expect(page.getByText('Release information is unavailable. Try again later.')).toHaveCount(0);
   unavailable = false;
-  await notice.getByRole('button', { name: 'Check for updates' }).click();
+  await page.clock.fastForward(300001);
   await expect(notice.getByText('Vibepollo 1.1.0 is available')).toBeVisible();
   await expect(notice.getByRole('link', { name: 'Read release notes' })).toHaveAttribute(
     'href',
     'https://github.com/Nonary/Vibepollo/releases/tag/v1.1.0',
   );
   await page.getByRole('link', { name: 'Library', exact: true }).click();
+  await expect(notice.getByText('Vibepollo 1.1.0 is available')).toBeVisible();
+});
+
+test('update notices can be stopped from the banner and turned back on in Settings', async ({
+  page,
+}) => {
+  await host(page);
+  let calls = 0;
+  await page.route('https://api.github.com/repos/Nonary/Vibepollo/releases?**', (route) => {
+    calls++;
+    return route.fulfill({
+      json: [
+        {
+          tag_name: 'v1.1.0',
+          draft: false,
+          prerelease: false,
+          assets: [{ name: 'Vibepollo-x86_64.AppImage', state: 'uploaded', size: 100 }],
+          html_url: 'https://github.com/Nonary/Vibepollo/releases/tag/v1.1.0',
+        },
+      ],
+    });
+  });
+  await page.goto('/v2/');
+  const notice = page.locator('.update-notice');
+  await expect(notice.getByText('Vibepollo 1.1.0 is available')).toBeVisible();
+  await notice.getByRole('button', { name: 'Stop update notices', exact: true }).click();
+  await expect(notice).toHaveCount(0);
+
+  // Quiet notices make no release requests at all, even after a reload.
+  const before = calls;
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Ready to stream' })).toBeVisible();
+  expect(calls).toBe(before);
+  await expect(notice).toHaveCount(0);
+
+  await page.goto('/v2/settings');
+  const toggle = page.getByRole('checkbox', { name: 'Update notices', exact: true });
+  await expect(toggle).not.toBeChecked();
+  await toggle.check({ force: true });
   await expect(notice.getByText('Vibepollo 1.1.0 is available')).toBeVisible();
 });
 
@@ -1748,28 +1876,6 @@ test('Apollo interval zero suppresses automatic updater requests', async ({ page
   await expect(page.locator('.update-notice')).toHaveCount(0);
 });
 
-test('Apollo updater interval zero still permits an explicit retry without resuming its timer', async ({ page }) => {
-  await page.clock.install();
-  const config = { update_check_interval: 1 };
-  await host(page, 'windows', config);
-  let calls = 0;
-  await page.route(`${updaterReleasesUrl}?**`, (route) => {
-    calls++;
-    return route.fulfill(calls === 1
-      ? { status: 403, json: { message: 'fixture unavailable' } }
-      : { json: [updaterRelease('v2.0.0')] });
-  });
-  await page.goto('/v2/');
-  const notice = page.locator('.update-notice');
-  await expect(notice.getByText('Release information is unavailable. Try again later.')).toBeVisible();
-  config.update_check_interval = 0;
-  await notice.getByRole('button', { name: 'Check for updates', exact: true }).click();
-  await expect(notice.getByText('Vibepollo 2.0.0 is available')).toBeVisible();
-  expect(calls).toBe(2);
-  await page.clock.fastForward(300001);
-  expect(calls).toBe(2);
-});
-
 for (const preference of [false, 'false', 'disabled', 0, '0']) {
   test(`legacy updater preserves explicit ${JSON.stringify(preference)} after PATCH and full save`, async ({ page }) => {
     const legacyUrl = classicUpdaterUrl();
@@ -1944,7 +2050,9 @@ for (const ui of ['legacy', 'v2'] as const) {
   });
 }
 
-for (const ui of ['legacy', 'v2'] as const) {
+// v2 no longer shows a failure banner with a retry button (failed checks stay silent), so only the
+// classic UI exercises a manual retry here.
+for (const ui of ['legacy'] as Array<'legacy' | 'v2'>) {
   test(`${ui} updater interval zero release-body timeout cannot select stable or resume checks`, async ({ page }) => {
     const legacyUrl = ui === 'legacy' ? classicUpdaterUrl() : undefined;
     await page.clock.install();

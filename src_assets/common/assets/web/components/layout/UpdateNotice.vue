@@ -3,6 +3,7 @@ import { onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { apiGet } from '@/api/client';
 import { AppButton, InlineAlert } from '@/components/ui';
+import { useNavigationStore } from '@/stores/navigation';
 import { useSystemStore } from '@/stores/system';
 import type { ChangelogEntry } from '@/utils/changelog';
 import {
@@ -14,16 +15,17 @@ import {
 } from '@/utils/updates';
 
 const system = useSystemStore();
+const navigation = useNavigationStore();
 const { t } = useI18n();
 const available = ref<ChangelogEntry | null>(null);
-const failed = ref(false);
 const loading = ref(false);
 let timer: ReturnType<typeof setTimeout> | undefined;
 let stopped = false;
 let controller: AbortController | undefined;
 
 async function check(forced = false): Promise<void> {
-  if (loading.value || !system.metadata?.version || stopped) return;
+  // A failed check stays silent here: the Maintenance page has its own release check and error.
+  if (loading.value || !system.metadata?.version || stopped || !navigation.updateNotices) return;
   clearTimeout(timer);
   loading.value = true;
   let nextCheck = 300000;
@@ -35,10 +37,7 @@ async function check(forced = false): Promise<void> {
     });
     const interval = Number(config.update_check_interval ?? 86400);
     nextCheck = Number.isFinite(interval) && interval >= 0 ? interval * 1000 : 86400000;
-    if (nextCheck === 0 && !forced) {
-      failed.value = false;
-      return;
-    }
+    if (nextCheck === 0 && !forced) return;
     const releases = await fetchUpdateReleases(
       controller.signal,
       system.metadata.platform,
@@ -53,21 +52,25 @@ async function check(forced = false): Promise<void> {
       system.metadata.architecture ?? 'unknown',
     );
     available.value = selected && !dismissedUpdate(localStorage, selected.tag) ? selected : null;
-    failed.value = false;
   } catch {
     available.value = null;
-    if (!stopped) failed.value = true;
   } finally {
     clearTimeout(timeout);
     loading.value = false;
-    if (!stopped && nextCheck > 0)
+    if (!stopped && nextCheck > 0 && navigation.updateNotices)
       timer = setTimeout(() => void check(), Math.min(2147483647, Math.max(60000, nextCheck)));
   }
 }
 
 watch(
-  () => system.metadata?.version,
-  () => void check(),
+  () => [system.metadata?.version, navigation.updateNotices] as const,
+  ([, enabled]) => {
+    if (enabled) void check();
+    else {
+      clearTimeout(timer);
+      available.value = null;
+    }
+  },
   { immediate: true },
 );
 onBeforeUnmount(() => {
@@ -79,10 +82,13 @@ function dismiss(): void {
   if (available.value) dismissUpdate(localStorage, available.value.tag);
   available.value = null;
 }
+function stopNotices(): void {
+  navigation.setUpdateNotices(false);
+}
 </script>
 
 <template>
-  <div v-if="available || failed" class="update-notice">
+  <div v-if="available" class="update-notice">
     <InlineAlert
       v-if="available"
       tone="info"
@@ -100,15 +106,7 @@ function dismiss(): void {
         >{{ t('ui.maintenance.releases.open') }}</a
       >
       <AppButton label="Dismiss this update" variant="secondary" @click="dismiss" />
-    </InlineAlert>
-    <InlineAlert v-if="failed" tone="warning" :title="t('ui.maintenance.releases.unavailable')">
-      <AppButton
-        :label="t('ui.maintenance.releases.check')"
-        :busy="loading"
-        :busy-label="t('ui.maintenance.releases.loading')"
-        variant="secondary"
-        @click="check(true)"
-      />
+      <AppButton :label="t('ui.updates.stop_notices')" variant="tertiary" @click="stopNotices" />
     </InlineAlert>
   </div>
 </template>

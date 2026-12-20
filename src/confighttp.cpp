@@ -597,6 +597,14 @@ namespace confighttp {
 #endif
 
 #ifdef _WIN32
+  // Xbox app (Microsoft Store / PC Game Pass) handlers live in confighttp_xbox.cpp.
+  void getXboxStatus(resp_https_t response, req_https_t request);
+  void getXboxGames(resp_https_t response, req_https_t request);
+  void postXboxForceSync(resp_https_t response, req_https_t request);
+  void getXboxLogo(resp_https_t response, req_https_t request);
+#endif
+
+#ifdef _WIN32
   // Forward declarations for Playnite handlers implemented in confighttp_playnite.cpp
   void getPlayniteStatus(std::shared_ptr<typename SimpleWeb::ServerBase<SimpleWeb::HTTPS>::Response> response, std::shared_ptr<typename SimpleWeb::ServerBase<SimpleWeb::HTTPS>::Request> request);
   void installPlaynite(std::shared_ptr<typename SimpleWeb::ServerBase<SimpleWeb::HTTPS>::Response> response, std::shared_ptr<typename SimpleWeb::ServerBase<SimpleWeb::HTTPS>::Request> request);
@@ -3292,6 +3300,9 @@ namespace confighttp {
     // Build/release date provided by CMake (ISO 8601 when available)
     output_tree["release_date"] = PROJECT_RELEASE_DATE;
     output_tree["providers"]["steam"] = true;
+#ifdef _WIN32
+    output_tree["providers"]["xbox"] = true;
+#endif
 #if defined(__linux__)
     output_tree["providers"]["lutris"] = true;
     output_tree["providers"]["mangohud"] = true;
@@ -6565,6 +6576,10 @@ namespace confighttp {
     register_api_route("^/api/lutris/launch$", "POST", postLutrisLaunch);
 #endif
 #ifdef _WIN32
+    register_api_route("^/api/xbox/status$", "GET", getXboxStatus);
+    register_api_route("^/api/xbox/games$", "GET", getXboxGames);
+    register_api_route("^/api/xbox/force_sync$", "POST", postXboxForceSync);
+    register_api_route("^/api/xbox/logo$", "GET", getXboxLogo);
     register_api_route("^/api/playnite/status$", "GET", getPlayniteStatus);
     register_api_route("^/api/rtss/status$", "GET", getRtssStatus);
     register_api_route("^/api/lossless_scaling/status$", "GET", getLosslessScalingStatus);

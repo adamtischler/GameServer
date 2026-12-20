@@ -1083,15 +1083,43 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload));
       {{ t('ui.settings.metadata_unavailable.description') }}
     </InlineAlert>
 
-    <section class="settings-sidebar-card" aria-labelledby="settings-sidebar-card-title">
-      <span class="settings-sidebar-card__icon" aria-hidden="true"><UiIcon name="list" :size="20" /></span>
-      <div class="settings-sidebar-card__copy">
-        <h2 id="settings-sidebar-card-title">{{ t('ui.sidebar_prefs.settings_title') }}</h2>
-        <p>{{ t('ui.sidebar_prefs.settings_description') }}</p>
+    <section class="settings-dashboard-card" aria-labelledby="settings-dashboard-title">
+      <h2 id="settings-dashboard-title">{{ t('ui.sidebar_prefs.dashboard_title') }}</h2>
+      <div class="settings-dashboard-card__row">
+        <span class="settings-dashboard-card__icon" aria-hidden="true"
+          ><UiIcon name="list" :size="20"
+        /></span>
+        <div class="settings-dashboard-card__copy">
+          <strong>{{ t('ui.sidebar_prefs.settings_title') }}</strong>
+          <p>{{ t('ui.sidebar_prefs.settings_description') }}</p>
+        </div>
+        <button
+          class="button button--secondary"
+          type="button"
+          @click="navigation.customizeOpen = true"
+        >
+          <UiIcon name="edit" />{{ t('ui.sidebar_prefs.customize') }}
+        </button>
       </div>
-      <button class="button button--secondary" type="button" @click="navigation.customizeOpen = true">
-        <UiIcon name="edit" />{{ t('ui.sidebar_prefs.customize') }}
-      </button>
+      <div class="settings-dashboard-card__row">
+        <span class="settings-dashboard-card__icon" aria-hidden="true"
+          ><UiIcon name="download" :size="20"
+        /></span>
+        <div class="settings-dashboard-card__copy">
+          <strong id="settings-update-notices-label">{{ t('ui.updates.notices_title') }}</strong>
+          <p id="settings-update-notices-description">{{ t('ui.updates.notices_description') }}</p>
+        </div>
+        <label class="vs-switch">
+          <input
+            type="checkbox"
+            :checked="navigation.updateNotices"
+            aria-labelledby="settings-update-notices-label"
+            aria-describedby="settings-update-notices-description"
+            @change="navigation.setUpdateNotices(($event.target as HTMLInputElement).checked)"
+          />
+          <span class="vs-switch__track" aria-hidden="true" />
+        </label>
+      </div>
     </section>
 
     <div class="settings-tools">
@@ -1971,18 +1999,33 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload));
   gap: var(--vs-space-12);
   margin-block: var(--vs-space-24);
 }
-.settings-sidebar-card {
+.settings-dashboard-card {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--vs-space-16);
   margin-bottom: var(--vs-space-20);
   padding: var(--vs-space-16) var(--vs-space-20);
   background: var(--vs-color-bg-surface);
   border: 1px solid var(--vs-color-border-subtle);
   border-radius: var(--vs-radius-card);
 }
-.settings-sidebar-card__icon {
+.settings-dashboard-card h2 {
+  margin: 0 0 var(--vs-space-4);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--vs-color-text-muted);
+}
+.settings-dashboard-card__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--vs-space-16);
+  padding: var(--vs-space-12) 0;
+}
+.settings-dashboard-card__row + .settings-dashboard-card__row {
+  border-top: 1px solid var(--vs-color-border-subtle);
+}
+.settings-dashboard-card__icon {
   display: grid;
   place-items: center;
   width: 40px;
@@ -1991,19 +2034,18 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload));
   background: color-mix(in srgb, var(--vs-color-accent-default) 12%, transparent);
   border-radius: var(--vs-radius-control);
 }
-.settings-sidebar-card__copy h2 {
-  margin: 0;
+.settings-dashboard-card__copy strong {
   font-size: 1rem;
 }
-.settings-sidebar-card__copy p {
+.settings-dashboard-card__copy p {
   margin: 2px 0 0;
   color: var(--vs-color-text-muted);
 }
 @media (max-width: 640px) {
-  .settings-sidebar-card {
+  .settings-dashboard-card__row {
     grid-template-columns: auto minmax(0, 1fr);
   }
-  .settings-sidebar-card .button {
+  .settings-dashboard-card__row > .button {
     grid-column: 1 / -1;
   }
 }

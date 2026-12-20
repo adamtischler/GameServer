@@ -42,6 +42,7 @@
 #include "config_key.h"
 #include "config_playnite.h"
 #include "config_lutris.h"
+#include "config_xbox.h"
 #include "display_device.h"
 #include "display_helper_integration.h"
 #include "config_steam.h"
@@ -2368,6 +2369,7 @@ namespace config {
 #endif
 #ifdef _WIN32
     config::apply_playnite(vars);
+    config::apply_xbox(vars);
 #endif
 
     auto it = vars.find("flags"s);

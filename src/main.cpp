@@ -46,6 +46,9 @@
 #ifdef __linux__
   #include "lutris_auto_sync.h"
 #endif
+#ifdef _WIN32
+  #include "xbox_auto_sync.h"
+#endif
 #include "webrtc_stream.h"
 #ifdef _WIN32
   #include <shobjidl.h>
@@ -785,6 +788,12 @@ int main(int argc, char *argv[]) {
     platf::lutris::autosync::stop();
   });
 #endif
+#ifdef _WIN32
+  platf::xbox::autosync::start();
+  auto xbox_autosync_guard = util::fail_guard([]() {
+    platf::xbox::autosync::stop();
+  });
+#endif
 
 #ifdef _WIN32
   // Reconcile the Vulkan HDR implicit-layer registration with the configured preference. This makes
@@ -1122,6 +1131,10 @@ int main(int argc, char *argv[]) {
   shutdown_phase_state.set(shutdown_phase::phase_e::steam_autosync_stop);
   platf::steam::autosync::stop();
   steam_autosync_guard.disable();
+#ifdef _WIN32
+  platf::xbox::autosync::stop();
+  xbox_autosync_guard.disable();
+#endif
 
 #ifdef _WIN32
   // Full process shutdown cannot leave the paused-session watchdog running.

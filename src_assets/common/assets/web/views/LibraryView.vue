@@ -25,10 +25,19 @@ import {
   fetchApps,
   type AppRecord,
 } from '@/services/apps';
+import LibrarySources from '@/components/library/LibrarySources.vue';
+import ProviderMark from '@/components/library/ProviderMark.vue';
+import {
+  excludeFromSource,
+  syncedSource,
+  type LibrarySourceId,
+} from '@/services/librarySources';
+import { providerSupported } from '@/utils/providerCapabilities';
 
 type ViewMode = 'grid' | 'list';
 type SortMode = 'name' | 'name-desc' | 'source';
-type AppProvider = 'playnite' | 'steam' | 'lutris';
+type AppProvider = 'playnite' | 'steam' | 'xbox' | 'lutris';
+type SourceFilter = 'all' | AppProvider | 'custom';
 
 interface ProviderInfo {
   id: AppProvider;
@@ -37,8 +46,15 @@ interface ProviderInfo {
 }
 
 const PAGE_SIZE = 72;
+const PROVIDER_NAMES: Record<AppProvider, string> = {
+  steam: 'Steam',
+  xbox: 'Xbox',
+  playnite: 'Playnite',
+  lutris: 'Lutris',
+};
 const VIEW_STORAGE_KEY = 'vibepollo.library.view';
 const validSortModes = new Set<SortMode>(['name', 'name-desc', 'source']);
+const validSourceFilters = new Set<SourceFilter>(['all', 'playnite', 'steam', 'xbox', 'lutris', 'custom']);
 
 const route = useRoute();
 const router = useRouter();
@@ -62,6 +78,7 @@ const loading = ref(true);
 const error = ref('');
 const search = ref(queryValue(route.query.q));
 const sort = ref<SortMode>(parseSort(route.query.sort));
+const sourceFilter = ref<SourceFilter>(parseSourceFilter(route.query.source));
 const viewMode = ref<ViewMode>(readStoredView());
 const renderLimit = ref(PAGE_SIZE);
 const selectedUuids = ref(new Set<string>());
@@ -97,6 +114,12 @@ function parseSort(value: unknown): SortMode {
     : 'name';
 }
 
+function parseSourceFilter(value: unknown): SourceFilter {
+  return typeof value === 'string' && validSourceFilters.has(value as SourceFilter)
+    ? (value as SourceFilter)
+    : 'all';
+}
+
 function readStoredView(): ViewMode {
   try {
     return window.localStorage.getItem(VIEW_STORAGE_KEY) === 'list' ? 'list' : 'grid';
@@ -120,6 +143,9 @@ function providerInfo(app: AppRecord): ProviderInfo | null {
       name: 'Playnite',
       managed: app['playnite-managed'] === 'auto',
     };
+  }
+  if (typeof app['xbox-aumid'] === 'string' && app['xbox-aumid'].trim()) {
+    return { id: 'xbox', name: 'Xbox', managed: app['xbox-managed'] === 'auto' };
   }
   if (typeof app['steam-id'] === 'string' && app['steam-id'].trim()) {
     return { id: 'steam', name: 'Steam', managed: app['steam-managed'] === 'auto' };
@@ -175,6 +201,7 @@ function searchSummary(app: AppRecord): string {
     app['playnite-id'],
     app['steam-id'],
     app['lutris-id'],
+    app['xbox-aumid'],
     app['steam-install-dir'],
     app['lutris-directory'],
   ]
@@ -207,10 +234,37 @@ function serviceError(cause: unknown, fallbackKey: string): string {
   return cause instanceof Error ? cause.message : t(fallbackKey);
 }
 
+function sourceOf(app: AppRecord): SourceFilter {
+  return providerInfo(app)?.id ?? 'custom';
+}
+
+/** Filter pills: every source that has at least one entry, in a fixed order, with counts. */
+const sourcePills = computed(() => {
+  const counts = new Map<SourceFilter, number>();
+  for (const app of apps.value) counts.set(sourceOf(app), (counts.get(sourceOf(app)) ?? 0) + 1);
+  const order: SourceFilter[] = ['steam', 'xbox', 'playnite', 'lutris', 'custom'];
+  const pills = order
+    .filter((id) => counts.has(id))
+    .map((id) => ({
+      id,
+      label: id === 'custom' ? t('ui.library.providers.custom') : PROVIDER_NAMES[id as AppProvider],
+      count: counts.get(id) ?? 0,
+    }));
+  return pills.length > 1 || sourceFilter.value !== 'all'
+    ? [{ id: 'all' as SourceFilter, label: t('ui.library.filters.all'), count: apps.value.length }, ...pills]
+    : [];
+});
+
+/** Stores the host can sync installed games from, when it says it supports them. */
+const syncSources = computed<LibrarySourceId[]>(() =>
+  (['steam', 'xbox'] as LibrarySourceId[]).filter((id) => providerSupported(system.metadata, id)),
+);
+
 const filteredApps = computed(() => {
   const query = search.value.trim().toLocaleLowerCase(locale.value);
   const candidates = apps.value
     .map((app, sourceIndex) => ({ app, sourceIndex }))
+    .filter(({ app }) => sourceFilter.value === 'all' || sourceOf(app) === sourceFilter.value)
     .filter(({ app }) => {
       if (!query) return true;
       return `${displayName(app)} ${searchSummary(app)}`
@@ -259,6 +313,8 @@ function syncQuery(): void {
   else delete query.q;
   if (sort.value !== 'name') query.sort = sort.value;
   else delete query.sort;
+  if (sourceFilter.value !== 'all') query.source = sourceFilter.value;
+  else delete query.source;
   void router.replace({ query });
 }
 
@@ -300,6 +356,11 @@ function openApp(app: AppRecord): void {
 
 function addApp(): void {
   void router.push({ name: 'application-new' });
+}
+
+/** Xbox tiles are square; they are shown whole over a blurred copy instead of being cropped. */
+function hasSquareArt(app: AppRecord): boolean {
+  return String(app['image-path'] ?? '').replace(/\\/g, '/').includes('covers/xbox/');
 }
 
 function markCoverFailed(app: AppRecord): void {
@@ -468,6 +529,9 @@ async function confirmDelete(): Promise<void> {
   error.value = '';
   try {
     await deleteApp(appUuid(target));
+    // A synced game would come straight back on the next sync; remember that it was removed.
+    const synced = syncedSource(target);
+    if (synced) await excludeFromSource(synced.id, synced.gameId, displayName(target));
     deleteOpen.value = false;
     deleteTarget.value = null;
     await load();
@@ -527,19 +591,23 @@ function onDocumentPointerDown(event: PointerEvent): void {
   }
 }
 
-watch([search, sort], () => {
+const deleteSynced = computed(() => (deleteTarget.value ? syncedSource(deleteTarget.value) : null));
+
+watch([search, sort, sourceFilter], () => {
   renderLimit.value = PAGE_SIZE;
   window.clearTimeout(queryTimer);
   queryTimer = window.setTimeout(syncQuery, 120);
 });
 
 watch(
-  () => [route.query.q, route.query.sort],
-  ([query, sortQuery]) => {
+  () => [route.query.q, route.query.sort, route.query.source],
+  ([query, sortQuery, sourceQuery]) => {
     const nextSearch = queryValue(query);
     const nextSort = parseSort(sortQuery);
+    const nextSource = parseSourceFilter(sourceQuery);
     if (nextSearch !== search.value) search.value = nextSearch;
     if (nextSort !== sort.value) sort.value = nextSort;
+    if (nextSource !== sourceFilter.value) sourceFilter.value = nextSource;
   },
 );
 
@@ -599,20 +667,21 @@ function libraryRequest(
     <PageHeader :title="t('ui.library.page.title')" :description="t('ui.library.page.description')">
       <template #actions>
         <AppButton
-          icon="integrations"
-          :label="libraryConfigured ? 'Library manager settings' : 'Setup Game Library Integration'"
-          @click="librarySetupOpen = true"
-        />
-        <RouterLink class="button button--secondary" to="/integrations"
-          ><UiIcon name="integrations" />{{ t('ui.library.actions.sources') }}</RouterLink
-        >
-        <AppButton
           v-if="isWindows && purgeablePlayniteEntries.length"
           icon="trash"
           variant="tertiary"
           :label="t('ui.library.actions.removePlaynite')"
           @click="requestPurgePlaynite"
         />
+        <AppButton
+          icon="settings"
+          variant="tertiary"
+          :label="libraryConfigured ? 'Library manager settings' : 'Setup Game Library Integration'"
+          @click="librarySetupOpen = true"
+        />
+        <RouterLink class="button button--secondary" to="/integrations"
+          ><UiIcon name="integrations" />{{ t('ui.library.actions.sources') }}</RouterLink
+        >
         <AppButton
           icon="plus"
           variant="primary"
@@ -650,6 +719,8 @@ function libraryRequest(
         />
       </template>
     </InlineAlert>
+
+    <LibrarySources :sources="syncSources" :apps="apps" @changed="load(true)" />
 
     <section class="library-toolbar" :aria-label="t('ui.library.controls.region')">
       <label class="library-search">
@@ -697,7 +768,30 @@ function libraryRequest(
       </div>
     </section>
     <div class="library-collection-heading">
-      <h2>{{ t('ui.library.collection.label') }}</h2>
+      <h2 class="vs-sr-only">{{ t('ui.library.collection.label') }}</h2>
+      <div
+        v-if="sourcePills.length"
+        class="library-filters"
+        role="group"
+        :aria-label="t('ui.library.filters.label')"
+      >
+        <button
+          v-for="pill in sourcePills"
+          :key="pill.id"
+          type="button"
+          class="library-filter"
+          :aria-pressed="sourceFilter === pill.id"
+          @click="sourceFilter = pill.id"
+        >
+          <ProviderMark
+            v-if="pill.id !== 'all' && pill.id !== 'custom'"
+            class="library-filter__mark"
+            :provider="pill.id"
+          />
+          {{ pill.label }}
+          <span class="library-filter__count">{{ pill.count }}</span>
+        </button>
+      </div>
       <span class="library-result-count" role="status" aria-live="polite">{{ resultLabel }}</span>
     </div>
 
@@ -791,7 +885,16 @@ function libraryRequest(
           >
             <span class="library-item__artwork">
               <img
+                v-if="!hasCoverFailed(app) && hasSquareArt(app)"
+                class="library-item__backdrop"
+                :src="appCoverUrl(app)"
+                alt=""
+                aria-hidden="true"
+                loading="lazy"
+              />
+              <img
                 v-if="!hasCoverFailed(app)"
+                :class="{ 'library-item__art--square': hasSquareArt(app) }"
                 :src="appCoverUrl(app)"
                 :alt="t('ui.library.cover.alt', { name: displayName(app) })"
                 loading="lazy"
@@ -827,33 +930,12 @@ function libraryRequest(
               <span
                 v-if="providerInfo(app)"
                 class="library-item__provider-mark"
+                :class="`library-item__provider-mark--${providerInfo(app)?.id}`"
                 role="img"
                 :aria-label="providerLabel(app)"
                 :title="providerLabel(app)"
               >
-                <svg
-                  v-if="providerInfo(app)?.id === 'steam'"
-                  viewBox="0 0 16 16"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M12.5 2a3.5 3.5 0 0 0-3.453 2.941L6.568 9.057A3 3 0 0 0 6 9a3 3 0 0 0-1.307.303L.268 6.748A10 10 0 0 0 0 9c0 .371.025.738.072 1.1l2.936 1.693L3 12a3 3 0 1 0 5.984-.283l4.377-2.83A3.5 3.5 0 1 0 12.5 2Zm0 1A2.5 2.5 0 1 1 10 5.5 2.5 2.5 0 0 1 12.5 3Zm0 1A1.5 1.5 0 1 0 14 5.5 1.5 1.5 0 0 0 12.5 4ZM6 10a2 2 0 1 1-1.959 2.389l.705.408a1.5 1.5 0 0 0 1.5-2.598l-.338-.195A2 2 0 0 1 6 10Z"
-                  />
-                </svg>
-                <svg
-                  v-else-if="providerInfo(app)?.id === 'lutris'"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M21.231 18.89c-1.293 3.243-5.218 5.232-9.446 5.105C5.3 23.993 0 18.48 0 11.906S5.276.001 11.785.001c1.793 0 3.493.406 5.015 1.13.081-.177.271-.544.451-.557.238-.017.374.137.526.309.154.172.46.429.46.429s1.393-.481 2.955.377c1.563.858 1.783 1.116 2.09 1.716.152.301.195.829.2 1.282a.796.796 0 0 0-.07-.003c-.496 0-.96.455-.96 1.08 0 .263.082.496.215.678l-.01.007a1.505 1.505 0 0 0-.132.01 18.704 18.704 0 0 0-.389-.142 2.53 2.53 0 0 1-.82-.472 1.402 1.402 0 0 0-1.196-2.112c-.383 0-.73.156-.982.41-.472-.271-1.174-.482-2.527-.565l-.407-.011c-2.282.012-3.611.279-5.979 1.301-.603.283-1.206.615-1.785 1.001-.423.3-.639.67-.709 1.137a1.326 1.326 0 0 0 1.23 1.373h.042c1.27.06 2.039 1.99 2.063 2.497.004.05.004.023.003.08-.032.727-.37 1.267-1.088 1.246a1.231 1.231 0 0 1-.976-.494c-.063-.077-.103-.172-.159-.254-.666-1.081-1.732-1.36-2.771-1.523-.438-.068-1.073-.122-1.31.25a8.28 8.28 0 0 0-.577 3.063c-.02 5.036 4.041 9.118 9.026 9.118 2.575 0 5.349-.952 6.993-2.7-1.772 1.473-4.66 1.941-6.027 1.941-4.302 0-7.818-3.232-7.818-7.578 0-1.276.288-2.396.814-3.36.495.183.947.483 1.28 1.022l.013.021c.064.092.111.197.182.284.424.524.881.658 1.342.68h.01c.43.013.768-.12 1.024-.342.347-.3.55-.79.577-1.382v-.014c.002-.085 0-.053-.004-.112-.024-.376-.333-1.318-.906-2.027-.266-.331-.587-.607-.95-.774l.12-.074c.756-.457 2.364-.977 4.592-.638 1.13.173 2.055.419 3.483.879 1.657.534 2.579 1.279 3.854 1.427.15.017.301.018.45.003.41 1.129.634 2.35.634 3.621 0 2.068-.59 3.995-1.611 5.62Zm1.947-12.274s-.115.201-.364.322c-.103.05-.282-.075-.45.1-.359.726.516 1.332.923 1.315.408-.017.73-.432.712-.793-.017-.558-.82-.944-.82-.944Zm.234-1.432c.255 0 .462.26.462.58 0 .32-.207.58-.462.58-.254 0-.46-.26-.46-.58 0-.32.206-.58.46-.58Zm-3.292-.951c.492 0 .89.403.89.9a.895.895 0 0 1-.89.898.895.895 0 0 1-.89-.899c0-.496.399-.899.89-.899Z"
-                  />
-                </svg>
-                <svg v-else viewBox="0 0 1024 1024" aria-hidden="true">
-                  <path
-                    d="M966.686 623.899c-9.773-81.666-29.323-161.25-54.514-239.447-13.759-42.709-30.419-84.189-56.091-121.452-31.701-46.014-74.789-72.958-130.812-78.579-29.631-2.973-57.785 4.118-85.677 12.35-61.172 18.056-123.359 25.124-186.493 14.903-30.919-5.006-61.308-13.526-91.743-21.225-76.445-19.338-145.323 4.995-191.165 69.261-11.441 16.04-21.194 33.543-29.78 51.312-25.091 51.925-40.443 107.249-54.53 162.924-18.822 74.393-33.019 149.491-33.664 226.571 0 7.184-.342 14.386.061 21.547 1.557 27.727 4.354 55.289 16.045 80.97 15.334 33.68 45.905 46.725 79.471 31.198 18.291-8.461 36.293-19.857 50.766-33.743 24.597-23.598 46.616-49.934 69.125-75.64 17.934-20.481 39.086-35.301 66.115-40.203 15.779-2.862 31.802-6.006 47.736-6.118 87.888-.62 175.783-.602 263.673-.278 51.4.189 93.314 19.382 124.091 62.134 12.518 17.388 27.83 32.889 42.78 48.371 18.598 19.259 38.974 36.431 64.412 46.39 32.967 12.907 62.547 1.677 77.882-30.198 3.965-8.242 6.963-17.122 9.155-26.017 12.67-51.446 9.346-103.373 3.158-155.081ZM315.471 527.643c-44.289.213-80.733-36.32-80.847-81.045-.115-45.048 35.472-81.194 80.197-81.458 44.521-.263 80.718 35.897 80.884 80.801.166 44.73-35.932 81.488-80.234 81.702Zm393.386-208.342c21.859.06 39.486 17.884 39.471 39.91-.015 22.133-17.489 39.677-39.523 39.682-22.045.005-39.456-17.53-39.444-39.724.011-22.044 17.728-39.928 39.496-39.868ZM622.269 486.36c-21.542.085-39.7-18.08-39.808-39.822-.108-21.888 17.617-39.622 39.62-39.641 22.066-.018 39.759 17.552 39.718 39.442-.041 21.866-17.89 39.936-39.53 40.021Zm86.698 86.973c-21.823.096-39.537-17.668-39.611-39.721-.074-22.079 17.523-39.992 39.338-40.044 21.715-.052 39.597 17.908 39.645 39.816.047 22.093-17.456 39.853-39.372 39.949Zm86.785-86.971c-21.764.155-39.671-17.882-39.651-39.938.021-22.15 17.628-39.639 39.793-39.525 22.091.114 39.527 17.993 39.155 40.152-.363 21.682-17.833 39.158-39.297 39.311Z"
-                  />
-                </svg>
+                <ProviderMark :provider="providerInfo(app)?.id ?? ''" />
               </span>
             </span>
             <span class="library-item__copy">
@@ -937,7 +1019,11 @@ function libraryRequest(
           name: deleteTarget ? displayName(deleteTarget) : t('ui.library.delete.fallbackName'),
         })
       "
-      :description="t('ui.library.delete.description')"
+      :description="
+        deleteSynced
+          ? t('ui.library.delete.syncedDescription', { source: PROVIDER_NAMES[deleteSynced.id] })
+          : t('ui.library.delete.description')
+      "
       :confirm-label="t('ui.library.delete.confirm')"
       :cancel-label="t('_common.cancel')"
       :busy-label="t('ui.library.delete.busy')"
@@ -1132,26 +1218,15 @@ function libraryRequest(
   inline-size: 100%;
   min-inline-size: 0;
   padding: 0;
-  overflow: hidden;
-  border: var(--vs-border-width) solid var(--vs-color-border-subtle);
-  border-radius: var(--vs-radius-card);
-  background: var(--vs-color-bg-surface);
+  border: 0;
+  background: none;
   color: var(--vs-color-text-primary);
   text-align: start;
   cursor: pointer;
-  transition:
-    border-color var(--vs-motion-duration-control) var(--vs-motion-easing-standard),
-    background-color var(--vs-motion-duration-control) var(--vs-motion-easing-standard);
 }
 
-.library-item__open:hover,
-.library-item__open:focus-visible,
-.library-item--selected .library-item__open {
-  border-color: var(--vs-color-accent-default);
-}
-
-.library-item--selected .library-item__open {
-  box-shadow: inset 0 0 0 var(--vs-border-width) var(--vs-color-accent-default);
+.library-item__open:focus-visible {
+  outline: none;
 }
 
 .library-item__artwork {
@@ -1160,13 +1235,44 @@ function libraryRequest(
   aspect-ratio: 2 / 3;
   overflow: hidden;
   place-items: stretch;
+  border: var(--vs-border-width) solid var(--vs-color-border-subtle);
+  border-radius: var(--vs-radius-card);
   background: var(--vs-color-bg-subtle);
+  transition:
+    translate var(--vs-motion-duration-control) var(--vs-motion-easing-standard),
+    box-shadow var(--vs-motion-duration-control) var(--vs-motion-easing-standard),
+    border-color var(--vs-motion-duration-control) var(--vs-motion-easing-standard);
+}
+
+.library-collection--grid .library-item__open:hover .library-item__artwork {
+  translate: 0 -3px;
+  box-shadow: var(--vs-shadow-overlay);
+}
+
+.library-item__open:focus-visible .library-item__artwork,
+.library-item--selected .library-item__artwork {
+  border-color: var(--vs-color-accent-default);
+  box-shadow: 0 0 0 2px var(--vs-color-accent-default);
 }
 
 .library-item__artwork img {
+  grid-area: 1 / 1;
   inline-size: 100%;
   block-size: 100%;
   object-fit: cover;
+}
+
+.library-item__artwork .library-item__backdrop {
+  filter: blur(18px) saturate(1.3) brightness(0.7);
+  scale: 1.3;
+}
+
+.library-item__artwork .library-item__art--square {
+  position: relative;
+  align-self: center;
+  block-size: auto;
+  aspect-ratio: 1;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
 }
 
 .library-item__artwork-fallback {
@@ -1212,28 +1318,80 @@ function libraryRequest(
   inset-block-end: var(--vs-space-8);
   inset-inline-start: var(--vs-space-8);
   display: grid;
-  inline-size: 2rem;
-  block-size: 2rem;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
   place-items: center;
-  border: var(--vs-border-width) solid var(--vs-color-border-strong);
-  border-radius: var(--vs-radius-control);
-  background: color-mix(in srgb, var(--vs-color-bg-canvas) 82%, transparent);
-  box-shadow: var(--vs-shadow-raised);
-  color: var(--vs-color-text-primary);
+  border-radius: var(--vs-radius-pill);
+  background: color-mix(in srgb, #000 62%, transparent);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 35%);
+  color: #fff;
   backdrop-filter: blur(8px);
 }
 
+.library-item__provider-mark--steam {
+  background: #1b2838;
+}
+
+.library-item__provider-mark--xbox {
+  background: #107c10;
+}
+
 .library-item__provider-mark svg {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+  inline-size: 1rem;
+  block-size: 1rem;
   fill: currentColor;
 }
 
 .library-item__copy {
   display: grid;
   min-inline-size: 0;
-  gap: var(--vs-space-4);
-  padding: var(--vs-space-12);
+  gap: var(--vs-space-2);
+  padding: var(--vs-space-8) var(--vs-space-2) 0;
+}
+
+.library-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vs-space-8);
+}
+
+.library-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vs-space-8);
+  min-block-size: 2.25rem;
+  padding: 0 var(--vs-space-12);
+  border: var(--vs-border-width) solid var(--vs-color-border-subtle);
+  border-radius: var(--vs-radius-pill);
+  background: var(--vs-color-bg-surface);
+  color: var(--vs-color-text-secondary);
+  font: inherit;
+  font-size: var(--vs-type-size-helper);
+  font-weight: var(--vs-type-weight-medium);
+  cursor: pointer;
+}
+
+.library-filter:hover {
+  color: var(--vs-color-text-primary);
+  border-color: var(--vs-color-border-strong);
+}
+
+.library-filter[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--vs-color-text-primary);
+  color: var(--vs-color-bg-canvas);
+}
+
+.library-filter__mark {
+  inline-size: 0.9rem;
+  block-size: 0.9rem;
+  fill: currentColor;
+}
+
+.library-filter__count {
+  color: inherit;
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
 }
 
 .library-item__title {
@@ -1309,19 +1467,29 @@ function libraryRequest(
 
 .library-collection--list .library-item__open {
   min-block-size: var(--vs-size-row-settings);
-  grid-template-columns: 4.5rem minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   border: 0;
   border-radius: 0;
 }
 
+.library-collection--list .library-item__open:hover {
+  background: var(--vs-color-bg-subtle);
+}
+
 .library-collection--list .library-item__artwork {
-  inline-size: 4.5rem;
-  block-size: 6.75rem;
+  inline-size: 3.5rem;
+  block-size: 5.25rem;
+  margin: var(--vs-space-8) 0 var(--vs-space-8) var(--vs-space-12);
+  border-radius: var(--vs-radius-control);
+}
+
+.library-collection--list .library-item__provider-mark {
+  display: none;
 }
 
 .library-collection--list .library-item__copy {
-  padding-inline-end: 6rem;
+  padding: 0 6rem 0 var(--vs-space-16);
 }
 
 .library-collection--list .library-item__actions {
@@ -1384,7 +1552,7 @@ function libraryRequest(
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .library-item__open,
+  .library-item__artwork,
   .library-item__actions {
     transition: none;
   }
