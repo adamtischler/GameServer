@@ -5,6 +5,9 @@ import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vite';
 
 const configuredOutputDirectory = process.env.SUNSHINE_WEB_OUTPUT_DIR;
+// Which running Vibepollo the dev server sends /api calls to. dev\ui.ps1 sets this
+// (installed service: https://127.0.0.1:47990, dev build from dev\host.ps1: https://127.0.0.1:57990).
+const apiTarget = process.env.VIBEPOLLO_API_TARGET || 'https://127.0.0.1:47990';
 
 export default defineConfig({
   plugins: [vue()],
@@ -27,12 +30,12 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'https://127.0.0.1:47990',
+        target: apiTarget,
         changeOrigin: true,
         secure: false,
       },
       '/covers': {
-        target: 'https://127.0.0.1:47990',
+        target: apiTarget,
         changeOrigin: true,
         secure: false,
       },
