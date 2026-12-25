@@ -44,6 +44,16 @@ it without ending the game.
 Home with the games (`first`), or the games without Home (`off`). The remote
 control entries are always listed when they were before.
 
+### Starting a game directly
+
+`/launch?appid=<id>` with an `id` from the library works for every game, and
+`/appasset` serves its cover, whatever `home_mode` hides from `/applist`. The game
+gets its own display and stream settings. Such a session is not a Home session:
+
+- When the game exits, the stream ends instead of returning to Home.
+- Ctrl+Alt+Shift+H does nothing on the host, but `home` → `show` works.
+- After `launch` switches to another game, it becomes a Home session.
+
 ## Requests
 
 Use the paired HTTPS port and the client certificate, as for `/launch`. Bodies and
@@ -93,7 +103,7 @@ it away again, and `quit` ends the game and returns to Home.
 - `needs_reconnect` is `true` for a game with its own display or stream settings.
   Those are chosen while a stream is being set up, so the game still starts with
   `launch`, but with the session's settings. To apply them, end the session and
-  launch the game's own `id`; this requires `home_mode` to be `first` or `off`.
+  start the game directly (see below).
 
 ### Actions
 
