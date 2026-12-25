@@ -23,6 +23,7 @@ extern "C" {
 // local includes
 #include "config.h"
 #include "globals.h"
+#include "home.h"
 #include "input.h"
 #include "input_geometry_policy.h"
 #include "input_scroll_policy.h"
@@ -402,6 +403,13 @@ namespace input {
       case 0x4E /* VKEY_N */:
         display_cursor = !display_cursor;
         return 1;
+      case 0x48 /* VKEY_H */:
+        // Back to Home without leaving the stream.
+        if (const auto show_home = home::show_handler.load(std::memory_order_acquire)) {
+          show_home();
+          return 1;
+        }
+        return 0;
     }
 
     return 0;

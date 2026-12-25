@@ -74,6 +74,10 @@ namespace platf::steam::autosync {
       mix_number(result, game.playtime_minutes);
       mix(result, game.app_type);
       mix(result, separator);
+      for (const auto &collection : game.collections) {
+        mix(result, collection);
+        mix(result, separator);
+      }
     }
     return result;
   }

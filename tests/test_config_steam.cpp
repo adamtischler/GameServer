@@ -53,6 +53,7 @@ TEST(SteamConfig, ParsesExclusionsAndRemovalPolicy) {
     {"steam_exclude_games", R"(["570",{"id":"730","name":"Counter-Strike 2"},{"name":"Legacy Name"}])"},
     {"steam_autosync_remove_uninstalled", "off"},
     {"steam_include_tools", "on"},
+    {"steam_sync_collections", "off"},
   };
   const auto result = config::parse_steam(vars);
   ASSERT_EQ(result.exclude_games.size(), 3U);
@@ -61,6 +62,8 @@ TEST(SteamConfig, ParsesExclusionsAndRemovalPolicy) {
   EXPECT_EQ(result.exclude_games_meta[2].name, "Legacy Name");
   EXPECT_FALSE(result.autosync_remove_uninstalled);
   EXPECT_TRUE(result.include_tools);
+  EXPECT_FALSE(result.sync_collections);
+  EXPECT_TRUE(config::steam_t {}.sync_collections);
   EXPECT_TRUE(vars.empty());
 }
 

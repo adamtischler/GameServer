@@ -130,6 +130,16 @@ namespace platf::steam::sync::policy {
       set_or_erase(app, key, value.empty() ? std::string {} : value.generic_string());
     }
 
+    // Kept apart from the user's own "collections" so a Steam rename or removal
+    // can be mirrored without touching manual organization.
+    void set_collections(nlohmann::json &app, const game_t &game) {
+      if (game.collections.empty()) {
+        app.erase("steam-collections");
+      } else {
+        app["steam-collections"] = game.collections;
+      }
+    }
+
     void update(nlohmann::json &app, const game_t &game, const std::string &source) {
       app["name"] = game.name.empty() ? "Steam " + std::to_string(game.app_id) : game.name;
       app["uuid"] = canonical_steam_app_uuid(game.app_id);
@@ -137,6 +147,7 @@ namespace platf::steam::sync::policy {
       app["steam-managed"] = "auto";
       app["steam-source"] = source;
       set_or_erase(app, "steam-app-type", game.app_type);
+      set_collections(app, game);
       app["cmd"] = launch_command(game);
       app["auto-detach"] = true;
       app["wait-all"] = false;
@@ -271,6 +282,14 @@ namespace platf::steam::sync::policy {
     return selected;
   }
 
+  void apply_collection_policy(std::vector<game_t> &games, bool sync_collections) {
+    if (!sync_collections) {
+      for (auto &game : games) {
+        game.collections.clear();
+      }
+    }
+  }
+
   bool reconcile(nlohmann::json &root, const std::vector<game_t> &input_games, bool remove_uninstalled, const std::vector<config::id_name_t> &exclusions, bool include_tools, const std::string &source) {
     auto &entries = apps(root);
     bool changed = false;
@@ -299,6 +318,13 @@ namespace platf::steam::sync::policy {
       const bool legacy_managed = !app.contains("steam-managed") && parsed_id &&
                                   has_canonical_steam_identity(app, *parsed_id);
       if (steam_id.empty() || (!managed && !legacy_managed)) {
+        // Collections describe the game, not who added it, so mirror them onto
+        // manual entries too. They live in their own provider-owned key.
+        if (const auto found = by_id.find(steam_id); found != by_id.end()) {
+          const auto before = app;
+          set_collections(app, *found->second);
+          changed = changed || app != before;
+        }
         // A manually added game may have been saved while artwork was offline.
         // Repair only provider-owned covers; leave its launch settings intact.
         if (const auto found = by_id.find(steam_id); found != by_id.end() &&

@@ -154,6 +154,7 @@ else()
         add_executable(vibepollo_provider_scan
                 "${CMAKE_SOURCE_DIR}/packaging/linux/vibepollo-provider-scan.cpp"
                 "${CMAKE_SOURCE_DIR}/src/provider_scan_protocol.cpp"
+                "${CMAKE_SOURCE_DIR}/src/steam_collections.cpp"
                 "${CMAKE_SOURCE_DIR}/src/steam_integration.cpp"
                 "${CMAKE_SOURCE_DIR}/src/lutris_integration.cpp"
                 "${CMAKE_SOURCE_DIR}/src/steam_artwork.cpp")
@@ -172,6 +173,7 @@ else()
                 "${CMAKE_SOURCE_DIR}/src/managed_app_focus.cpp"
                 "${CMAKE_SOURCE_DIR}/src/steam_process_tracker.cpp"
                 "${CMAKE_SOURCE_DIR}/src/provider_scan_protocol.cpp"
+                "${CMAKE_SOURCE_DIR}/src/steam_collections.cpp"
                 "${CMAKE_SOURCE_DIR}/src/steam_integration.cpp"
                 "${CMAKE_SOURCE_DIR}/src/lutris_integration.cpp")
         set_target_properties(vibepollo_app_focus PROPERTIES OUTPUT_NAME "vibepollo-app-focus")
@@ -183,6 +185,7 @@ else()
                 "${CMAKE_SOURCE_DIR}/packaging/linux/vibepollo-steam-launch.cpp"
                 "${CMAKE_SOURCE_DIR}/src/steam_process_tracker.cpp"
                 "${CMAKE_SOURCE_DIR}/src/provider_scan_protocol.cpp"
+                "${CMAKE_SOURCE_DIR}/src/steam_collections.cpp"
                 "${CMAKE_SOURCE_DIR}/src/steam_integration.cpp")
         set_target_properties(vibepollo_steam_launch PROPERTIES
                 OUTPUT_NAME "vibepollo-steam-launch")

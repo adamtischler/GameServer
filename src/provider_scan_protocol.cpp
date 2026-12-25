@@ -35,6 +35,7 @@ namespace platf::provider_scan {
 
     constexpr std::size_t max_name_bytes = 512;
     constexpr std::size_t max_label_bytes = 128;
+    constexpr std::size_t max_collections = 64;
 
 #if defined(__linux__)
     constexpr auto child_reap_timeout = std::chrono::seconds {1};
@@ -165,7 +166,7 @@ namespace platf::provider_scan {
     }
 
     json steam_game_json(const steam::game_t &game) {
-      return {
+      json result {
         {"app_id", game.app_id},
         {"artwork_revision", artwork_revision({game.artwork_path, game.boxart_path, game.icon_path})},
         {"name", game.name},
@@ -176,6 +177,24 @@ namespace platf::provider_scan {
         {"state_flags", game.state_flags},
         {"last_updated", game.last_updated},
       };
+      // Optional like artwork_revision, so a helper from an adjacent release
+      // still decodes.
+      if (!game.collections.empty() && game.collections.size() <= max_collections) {
+        result["collections"] = game.collections;
+      }
+      return result;
+    }
+
+    bool decode_collections(const json &entry, std::vector<std::string> &collections) {
+      if (!entry.is_object() || !entry.contains("collections")) return entry.is_object();
+      const auto &names = entry.at("collections");
+      if (!names.is_array() || names.size() > max_collections) return false;
+      for (const auto &name : names) {
+        std::string value;
+        if (!safe_string_field(json {{"name", name}}, "name", value, max_label_bytes) || value.empty()) return false;
+        collections.push_back(std::move(value));
+      }
+      return true;
     }
 
     json lutris_game_json(const lutris::game_t &game) {
@@ -256,10 +275,14 @@ namespace platf::provider_scan {
       std::string revision;
       if (!decode_artwork_revision(entry, revision)) return std::nullopt;
       entry.erase("artwork_revision");
+      std::vector<std::string> collections;
+      if (!decode_collections(entry, collections)) return std::nullopt;
+      entry.erase("collections");
       if (!exact_keys(entry, {"app_id", "name", "app_type", "installed",
                               "last_played", "playtime_minutes", "state_flags", "last_updated"})) return std::nullopt;
       steam::game_t game;
       game.session_artwork_revision = revision;
+      game.collections = std::move(collections);
       std::uint64_t number = 0;
       if (!unsigned_number(entry.at("app_id"), number) || number == 0 || number > UINT32_MAX ||
           !seen.insert(static_cast<std::uint32_t>(number)).second) return std::nullopt;

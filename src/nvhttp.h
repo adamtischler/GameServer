@@ -314,6 +314,16 @@ namespace nvhttp {
    */
   std::mutex &stream_lifecycle_mutex();
 
+  /**
+   * @brief Replace the running application without ending the stream.
+   * @param app_uuid The application to start.
+   * @param client_uuid When set, the session must belong to this paired client.
+   * @return 0, or 403 (another client's session), 404 (unknown application),
+   *         409 (nobody is streaming), 503 (stream starting or stopping), or a
+   *         launch error. After a launch error the session shows Home.
+   */
+  int switch_session_app(const std::string &app_uuid, const std::optional<std::string> &client_uuid);
+
 #ifdef _WIN32
   /** End all transports, pending launches and the app, then restore displays.
    * Revalidate the pinned local helper after draining in-flight starts.

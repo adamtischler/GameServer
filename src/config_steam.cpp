@@ -123,6 +123,7 @@ namespace config {
     consume(vars, "steam_recent_max_age_days", result.recent_max_age_days);
     consume(vars, "steam_autosync_remove_uninstalled", result.autosync_remove_uninstalled);
     consume(vars, "steam_include_tools", result.include_tools);
+    consume(vars, "steam_sync_collections", result.sync_collections);
     parse_exclusions(vars, result);
 #if defined(__linux__)
     return normalize_steam_policy(result, true);
@@ -142,6 +143,7 @@ namespace config {
       .recent_max_age_days = steam.recent_max_age_days,
       .remove_uninstalled = steam.autosync_remove_uninstalled,
       .include_tools = steam.include_tools,
+      .sync_collections = steam.sync_collections,
       .exclusions = steam.exclude_games_meta,
     });
     if (!steam.enabled || !steam.auto_sync) {
@@ -162,6 +164,7 @@ namespace config {
       }
       auto root = nlohmann::json::parse(text);
       auto catalog = platf::steam::discover_catalog();
+      platf::steam::sync::policy::apply_collection_policy(catalog, steam.sync_collections);
       auto games = platf::steam::sync::policy::select_games(
         catalog,
         steam.sync_all_installed,

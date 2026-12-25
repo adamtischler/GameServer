@@ -5,6 +5,8 @@
 #define BOOST_BIND_GLOBAL_PLACEHOLDERS
 
 // standard includes
+#include "home.h"
+#include "home_surface.h"
 #include "host_stream_control.h"
 #include <algorithm>
 #include <array>
@@ -1034,8 +1036,20 @@ namespace proc {
 #endif
 
   // Custom move operations to allow global proc replacement if ever needed
+  namespace {
+    // The launcher library that owns an application's process lifetime.
+    const char *provider_label(const ctx_t &app) {
+      return !app.steam_id.empty() ? "Steam" : !app.lutris_id.empty() ? "Lutris" : "Xbox";
+    }
+
+    const std::string &provider_app_id(const ctx_t &app) {
+      return !app.steam_id.empty() ? app.steam_id : !app.lutris_id.empty() ? app.lutris_id : app.xbox_id;
+    }
+  }  // namespace
+
   proc_t::proc_t(proc_t &&other) noexcept:
       _app_id(other._app_id.load(std::memory_order_acquire)),
+      _home_session(other._home_session.load(std::memory_order_acquire)),
       _env(std::move(other._env)),
       _pending_catalog_environment(std::move(other._pending_catalog_environment)),
       _stream_owned_environment_keys(std::move(other._stream_owned_environment_keys)),
@@ -1091,6 +1105,7 @@ namespace proc {
       _active_client_uuid = std::move(other._active_client_uuid);
       _active_client_vdd_identity_token = other._active_client_vdd_identity_token;
       placebo = other.placebo;
+      _home_session = other._home_session.load(std::memory_order_acquire);
       _app_focus = std::move(other._app_focus);
       _steam_tracker = std::move(other._steam_tracker);
       _steam_process_controller = std::move(other._steam_process_controller);
@@ -1304,11 +1319,14 @@ namespace proc {
           BOOST_LOG(info) << "Successfully requested the app to exit. Waiting up to "sv << exit_timeout.count() << " seconds for it to close."sv;
 
           // group::wait_for() and similar functions are broken and deprecated, so we use a simple polling loop
-          while (platf::process_group_running((std::uintptr_t) group.native_handle()) && (--exit_timeout).count() >= 0) {
-            std::this_thread::sleep_for(1s);
+          // Poll often: a game switch inside a stream waits for this.
+          const auto deadline = std::chrono::steady_clock::now() + exit_timeout;
+          bool running = true;
+          while ((running = platf::process_group_running((std::uintptr_t) group.native_handle())) && std::chrono::steady_clock::now() < deadline) {
+            std::this_thread::sleep_for(100ms);
           }
 
-          if (exit_timeout.count() < 0) {
+          if (running) {
             BOOST_LOG(warning) << "App did not fully exit within the timeout. Terminating the app's remaining processes."sv;
           } else {
             BOOST_LOG(info) << "All app processes have successfully exited."sv;
@@ -1382,6 +1400,34 @@ namespace proc {
 #endif
   }
   int proc_t::execute(const ctx_t &app, std::shared_ptr<rtsp_stream::launch_session_t> launch_session, bool config_read_gate_held) {
+    return start_app(app, std::move(launch_session), config_read_gate_held, false);
+  }
+
+  int proc_t::switch_app(const ctx_t &app) {
+    if (_app_id <= 0 || !_launch_session || _app_id == input_only_app_id) {
+      return 409;
+    }
+    BOOST_LOG(info) << "Switching the live session from [" << _app.name << "] to [" << app.name << "].";
+    _home_session = true;
+    const auto result = start_app(app, _launch_session, false, true);
+    if (result == 0) {
+      return 0;
+    }
+    if (result == 503 || home::is_home(app.uuid)) {
+      return result;
+    }
+    // The client is still connected. Put it back on the start screen instead
+    // of leaving it on a session that owns no application.
+    BOOST_LOG(warning) << "Could not start [" << app.name << "] (error " << result << "); returning to Home.";
+    if (const auto start_screen = resolve_app("", home::app_uuid)) {
+      (void) start_app(*start_screen, _launch_session, false, true);
+    }
+    return result;
+  }
+
+  int proc_t::start_app(const ctx_t &requested_app, std::shared_ptr<rtsp_stream::launch_session_t> launch_session, bool config_read_gate_held, bool in_session) {
+    // Copied because the caller's context can be the one being replaced.
+    const ctx_t app = requested_app;
     // Callers serialize app changes with lifecycle. Admission never waits, so
     // a lifecycle-held caller can reject terminal cleanup without lock inversion.
     // New startup is refused even from terminal-owned nested cleanup; an execute
@@ -1397,8 +1443,10 @@ namespace proc {
 #ifdef _WIN32
     std::optional<std::filesystem::path> resolved_lossless_exe_path;
     std::string resolved_lossless_exe_utf8;
-    _virtual_display_active = false;
-    _virtual_display_guid = GUID {};
+    if (!in_session) {
+      _virtual_display_active = false;
+      _virtual_display_guid = GUID {};
+    }
     _dualsense_usbip_session.reset();
     _dualsense_ready_deadline = {};
     _env["VIBEPOLLO_DUALSENSE_HAPTICS_MAPPING"] = "";
@@ -1408,6 +1456,12 @@ namespace proc {
     _lossless_metadata = {};
 #endif
     catalog::prepare_launch(catalog_state(), [&]() {
+      if (in_session) {
+        // Only the application changes. The display, audio, input and runtime
+        // configuration belong to the stream, which stays connected.
+        stop_app();
+        return;
+      }
       if (_app_id == input_only_app_id) {
         terminate(false, false, false, true, config_read_gate_held);
         std::this_thread::sleep_for(1s);
@@ -1430,6 +1484,13 @@ namespace proc {
 
     _app = app;
     _app_id = util::from_view(app.id);
+    _in_session_switch = in_session;
+    auto switch_guard = util::fail_guard([this]() {
+      _in_session_switch = false;
+    });
+    if (!in_session) {
+      _home_session = home::is_home(app.uuid);
+    }
     audio::app_started();
 #ifdef _WIN32
     platf::dualsense_usbip_gamepad::set_application_active(true);
@@ -1452,7 +1513,7 @@ namespace proc {
     // Web UI launches do not resolve the app through make_launch_session().
     // Carry app display policy into the session here so every launch path makes
     // the same physical-versus-virtual decision before creating a display.
-    if (_app.output_name_override) {
+    if (!in_session && _app.output_name_override) {
       launch_session->output_name_override = _app.output_name_override;
     }
     if (!launch_session->virtual_display_mode_override && _app.virtual_display_mode_override) {
@@ -1537,8 +1598,13 @@ namespace proc {
       };
     }
 
-    this->initial_display = config::video.output_name;
+    this->initial_display = in_session ? this->initial_display : config::video.output_name;
 
+    if (in_session && _saved_input_config) {
+      // Undo the previous game's controller type before applying this one's.
+      config::input = *_saved_input_config;
+      _saved_input_config.reset();
+    }
     if (!app.gamepad.empty()) {
       _saved_input_config = std::make_shared<config::input_t>(config::input);
       if (app.gamepad == "disabled") {
@@ -1550,6 +1616,7 @@ namespace proc {
     }
 
 #ifdef _WIN32
+    if (!in_session) {
     bool already_has_virtual_guid = std::any_of(
       launch_session->virtual_display_guid_bytes.begin(),
       launch_session->virtual_display_guid_bytes.end(),
@@ -1789,6 +1856,7 @@ namespace proc {
     if (this->virtual_display) {
       display_helper_integration::reset_persistence();
     }
+    }  // !in_session
 #endif  // _WIN32
 
     std::string fps_str;
@@ -2388,7 +2456,8 @@ namespace proc {
              !_app.detached.empty() ||
              !_app.cmd.empty() ||
              !_app.playnite_id.empty() ||
-             _app.playnite_fullscreen;
+             _app.playnite_fullscreen ||
+             home::is_home(_app.uuid);
     };
     const auto user_session_ready = [&]() {
       HANDLE user_token = platf::dxgi::retrieve_users_token(false);
@@ -2433,6 +2502,10 @@ namespace proc {
 
     // Executed when returning from function on failure
     auto fg = util::fail_guard([&]() {
+      if (_in_session_switch) {
+        stop_app();
+        return;
+      }
       terminate(false, true, false, stream_lifecycle_lock_held, config_read_gate_held);
     });
 
@@ -2542,6 +2615,10 @@ namespace proc {
         }
 #endif
       }
+    }
+
+    if (_home_session && !home::is_home(_app.uuid)) {
+      home::surface::hide();
     }
 
     // Playnite-backed apps: invoke via Playnite and treat as placebo (lifetime managed via Playnite status)
@@ -2692,6 +2769,9 @@ namespace proc {
     } else
 #endif
       if (_app.cmd.empty()) {
+      if (home::is_home(_app.uuid)) {
+        home::surface::show();
+      }
       BOOST_LOG(info) << "Executing [Desktop]"sv;
       BOOST_LOG(info) << "Playnite launch path complete; treating app as placebo (status-driven).";
       placebo = true;
@@ -2714,9 +2794,11 @@ namespace proc {
       // Steam's xdg-open/cmd URI launcher is intentionally short-lived. Take
       // the process baseline immediately before handing the URI to Steam so
       // the game can be owned independently of that launcher process.
-      const auto provider_id = !_app.steam_id.empty() ? _app.steam_id : _app.lutris_id;
-      const auto provider_name = !_app.steam_id.empty() ? "Steam" : "Lutris";
-      const auto provider_directory = !_app.steam_install_dir.empty() ? _app.steam_install_dir : _app.lutris_directory;
+      const auto provider_id = provider_app_id(_app);
+      const auto provider_name = provider_label(_app);
+      const auto provider_directory = !_app.steam_install_dir.empty() ? _app.steam_install_dir :
+                                      !_app.lutris_directory.empty()  ? _app.lutris_directory :
+                                                                        _app.xbox_install_dir;
       if (!provider_id.empty() && !provider_directory.empty()) {
         _steam_tracker.clear();
         _steam_tracking_active = _steam_tracker.begin(provider_directory);
@@ -2915,8 +2997,8 @@ namespace proc {
         const auto tracking = _steam_tracker.finish();
         if (tracking.associated()) {
           if (!_steam_tracking_associated) {
-            const auto provider_name = !_app.steam_id.empty() ? "Steam" : "Lutris";
-            const auto provider_id = !_app.steam_id.empty() ? _app.steam_id : _app.lutris_id;
+            const auto provider_name = provider_label(_app);
+            const auto provider_id = provider_app_id(_app);
             BOOST_LOG(info) << provider_name << " app " << provider_id
                             << " associated with " << tracking.tree.processes.size()
                             << " tracked process(es).";
@@ -2941,7 +3023,7 @@ namespace proc {
         return _app_id;
       }
 
-      BOOST_LOG(warning) << "Steam app " << _app.steam_id
+      BOOST_LOG(warning) << provider_label(_app) << " app " << provider_app_id(_app)
                          << " process tree remained untrackable after the 15 second launch window;"
                             " retaining detached streaming behavior.";
       _steam_tracking_active = false;
@@ -2976,6 +3058,13 @@ namespace proc {
     // Perform cleanup actions now if needed
     if (_process) {
       BOOST_LOG(info) << "[running] _process.running() is false; calling terminate(). App exited with code ["sv << _process.native_exit_code() << "] for app '" << _app.name << "' (id=" << _app_id << ")";
+      // A session that started on Home goes back there when its game exits,
+      // so the user picks the next one without reconnecting.
+      if (_home_session && !home::is_home(_app.uuid) && stream::session::has_shared_runtime_owner()) {
+        if (const auto start_screen = resolve_app("", home::app_uuid); start_screen && switch_app(*start_screen) == 0) {
+          return _app_id;
+        }
+      }
       // running() owns the lifecycle gate above; prevent terminate() from
       // acquiring the non-recursive mutex a second time.
       terminate(false, true, false, true);
@@ -3202,42 +3291,16 @@ namespace proc {
 #endif
   }
 
-  void proc_t::terminate(
-    bool immediate,
-    bool needs_refresh,
-    bool skip_display_revert,
-    bool stream_lifecycle_lock_held,
-    bool config_read_gate_held
-  ) {
-    host_stream_control::activity_guard_t activity;
-    if (!activity) return;
+  void proc_t::stop_app() {
+    // Stop launch-time focus work before tearing down the application.
+    _app_focus.reset();
 #ifdef __linux__
     // This owner represents a running-Steam handoff. Dropping it when the
     // app ends also prevents a later SDR launch from retaining HDR policy.
     platf::frame_limiter_streaming_stop(platf::frame_limiter_owner::application);
 #endif
-    std::unique_lock<std::mutex> stream_lifecycle_lock;
-    if (!stream_lifecycle_lock_held) {
-      stream_lifecycle_lock =
-        std::unique_lock<std::mutex> {nvhttp::stream_lifecycle_mutex()};
-    }
-
-    // Stop launch-time focus work before tearing down the application.
-    _app_focus.reset();
-
-    // Mark termination before process teardown so a concurrent final audio
-    // owner restores directly instead of retaining state for the ended app.
-    audio::begin_app_audio_termination(_launch_session, [] {
-      audio::app_termination_requested();
-    });
-
-    // App termination can remove a display directly and can continue through
-    // process, undo-command, helper, watchdog, and deferred-config cleanup.
-    // Keep HTTP encoder probing out of that entire tail.
-    stream::session::cleanup_reservation_t cleanup_reservation;
-
     std::error_code ec;
-    const bool had_active_app = _app_id > 0;
+    [[maybe_unused]] const bool had_active_app = _app_id > 0;
 #ifdef __linux__
     if (!_app.steam_id.empty()) {
       platf::mangohud::remove_state(_app.steam_id);
@@ -3299,7 +3362,7 @@ namespace proc {
         *_steam_process_controller,
         steam_stop_options
       );
-      const auto provider_name = !_app.steam_id.empty() ? "Steam" : "Lutris";
+      const auto provider_name = provider_label(_app);
       BOOST_LOG(info) << provider_name << " tracked tree termination requested: TERM=" << stopped.terminate_sent
                       << ", KILL=" << stopped.kill_sent << ", skipped=" << stopped.skipped
                       << ", complete=" << (stopped.complete ? "yes" : "no");
@@ -3321,8 +3384,6 @@ namespace proc {
 
     _env["APOLLO_APP_STATUS"] = "TERMINATING";
 
-    const bool has_run = had_active_app;
-    const bool should_dispatch_revert = has_run && !proc::proc.get_last_run_app_name().empty();
     const auto undo_timeout = std::max(_app.exit_timeout, std::chrono::seconds(15));
     const auto shutdown_event = mail::man ? mail::man->event<bool>(mail::shutdown) : nullptr;
     // SIGINT runs eager app cleanup before publishing mail. Observe the same
@@ -3387,6 +3448,37 @@ namespace proc {
 #endif
 
     _pipe.reset();
+  }
+
+  void proc_t::terminate(
+    bool immediate,
+    bool needs_refresh,
+    bool skip_display_revert,
+    bool stream_lifecycle_lock_held,
+    bool config_read_gate_held
+  ) {
+    host_stream_control::activity_guard_t activity;
+    if (!activity) return;
+    std::unique_lock<std::mutex> stream_lifecycle_lock;
+    if (!stream_lifecycle_lock_held) {
+      stream_lifecycle_lock =
+        std::unique_lock<std::mutex> {nvhttp::stream_lifecycle_mutex()};
+    }
+
+    // Mark termination before process teardown so a concurrent final audio
+    // owner restores directly instead of retaining state for the ended app.
+    audio::begin_app_audio_termination(_launch_session, [] {
+      audio::app_termination_requested();
+    });
+
+    // App termination can remove a display directly and can continue through
+    // process, undo-command, helper, watchdog, and deferred-config cleanup.
+    // Keep HTTP encoder probing out of that entire tail.
+    stream::session::cleanup_reservation_t cleanup_reservation;
+
+    const bool has_run = _app_id > 0;
+    const bool should_dispatch_revert = has_run && !proc::proc.get_last_run_app_name().empty();
+    stop_app();
 
 #if defined(_WIN32) || defined(__linux__)
     // Release only this app's normal-display role before deciding whether the
@@ -3487,6 +3579,9 @@ namespace proc {
     display_name.clear();
     initial_display.clear();
     _launch_session.reset();
+    if (_home_session.exchange(false)) {
+      home::surface::close();
+    }
     virtual_display = false;
     allow_client_commands = false;
 
@@ -4664,6 +4759,12 @@ namespace proc {
           if (app_node.contains("lutris-directory") && app_node["lutris-directory"].is_string()) {
             ctx.lutris_directory = parse_env_val(this_env, app_node["lutris-directory"].get<std::string>());
           }
+          if (app_node.contains("xbox-id") && app_node["xbox-id"].is_string()) {
+            ctx.xbox_id = parse_env_val(this_env, app_node["xbox-id"].get<std::string>());
+          }
+          if (app_node.contains("xbox-install-dir") && app_node["xbox-install-dir"].is_string()) {
+            ctx.xbox_install_dir = parse_env_val(this_env, app_node["xbox-install-dir"].get<std::string>());
+          }
           if (app_node.contains("image-path")) {
             ctx.image_path = parse_env_val(this_env, app_node.value("image-path", ""));
           }
@@ -4961,6 +5062,25 @@ namespace proc {
 
         apps.emplace_back(std::move(ctx));
       }
+    }
+
+    // Home entry: the start screen a client lands on. It has no command of its
+    // own; home_surface opens the page once the session is ready.
+    {
+      proc::ctx_t ctx {};
+      ctx.idx = std::to_string(i);
+      ctx.uuid = home::app_uuid;
+      ctx.name = "Home";
+      ctx.image_path = parse_env_val(this_env, "home.png");
+      ctx.scale_factor = 100;
+      ctx.allow_client_commands = true;
+      ctx.auto_detach = true;
+      ctx.wait_all = true;
+      ctx.exit_timeout = 5s;
+
+      assign_unique_generated_app_id(ctx, i++, ids, apps);
+
+      apps.emplace_back(std::move(ctx));
     }
 
     // Terminate entry

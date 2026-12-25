@@ -9,6 +9,7 @@ from test_delayed_mouse_release import function
 PREAMBLE = r"""
 #include "src/remote_session.h"
 #include "src/app_catalog_policy.h"
+#include "src/home.h"
 #include <cassert>
 #include <iostream>
 #include <map>
@@ -25,7 +26,7 @@ int fixture_current_app = 0;
 namespace proc {
 int input_only_app_id = -1, terminate_app_id = -2;
 struct ctx_t { std::string uuid; bool remote_monitor_profile{}; overrides_t config_overrides; std::string id; std::string name; std::vector<std::string> id_aliases; std::optional<std::size_t> configured_index; std::optional<display_target::descriptor_t> monitor_target; };
-struct process_t { std::vector<ctx_t> apps; std::vector<ctx_t> get_apps() const {return apps;} int current_app_id() const {return fixture_current_app;} bool update_active_app_live_rtx_hdr_overrides(const std::string&) {return true;} std::optional<ctx_t> resolve_app(const std::string& id,const std::string& uuid) {
+struct process_t { bool home_session() const {return false;} std::vector<ctx_t> apps; std::vector<ctx_t> get_apps() const {return apps;} int current_app_id() const {return fixture_current_app;} bool update_active_app_live_rtx_hdr_overrides(const std::string&) {return true;} std::optional<ctx_t> resolve_app(const std::string& id,const std::string& uuid) {
  std::vector<catalog::app_identity_t> identities;
  for(auto& app:apps)identities.push_back({.uuid=app.uuid,.id=app.id,.aliases=app.id_aliases});
  const auto found=catalog::resolve_app(identities,id,uuid);
@@ -198,7 +199,7 @@ void admit_id(const std::string& appid_str,const std::string& appuuid_str,int cu
  adapters+='std::optional<proc::ctx_t> launch_context(const std::string& launch_appid_arg,const std::string& launch_appuuid_arg) {'+launch+'return launch_app_ctx;}\n'
  if 'std::vector<const proc::ctx_t *> visible_apps;' in s:
   a=s.index('        std::vector<const proc::ctx_t *> visible_apps;',s.index('void applist('));z=s.index('        const auto current_app =',a)
-  adapters+='std::vector<remote_session::app_t> projected_configured(int current_appid,bool should_hide_inactive_apps=false) {const auto app_list=proc::proc.get_apps();const bool show_terminate_entry=should_hide_inactive_apps;'+s[a:z]+'return configured_apps;}\n'
+  adapters+='std::vector<remote_session::app_t> projected_configured(int current_appid,bool should_hide_inactive_apps=false) {const auto app_list=proc::proc.get_apps();const bool show_terminate_entry=should_hide_inactive_apps;[[maybe_unused]] const bool home_available=false;'+s[a:z]+'return configured_apps;}\n'
  else:
   adapters+='std::vector<remote_session::app_t> projected_configured(int,bool=false) {return remote_configured_catalogue(proc::proc.get_apps());}\n'
  return PREAMBLE+struct+'\nstd::mutex remote_role_owners_mutex;std::unordered_map<std::string,remote_role_owner_t> remote_role_owners;\n'+funcs+adapters+fn+TESTS
@@ -209,5 +210,5 @@ if __name__=='__main__':
   cpp=Path(tmp)/'identity.cpp';cpp.write_text(fixture(root))
   if args.save_cpp:args.save_cpp.write_text(cpp.read_text())
   exe=Path(tmp)/'identity'
-  subprocess.run(['g++','-std=c++23','-O0','-pthread','-I'+str(root),'-I'+str(root/'src'),str(root/'src/app_catalog_policy.cpp'),str(root/'src/remote_session.cpp'),str(cpp),'-o',str(exe)],check=True)
+  subprocess.run(['g++','-std=c++23','-O0','-pthread','-I'+str(root),'-I'+str(root/'src'),str(root/'src/app_catalog_policy.cpp'),str(root/'src/remote_session.cpp'),*[str(path) for path in [root/'src/home.cpp'] if path.exists()],str(cpp),'-o',str(exe)],check=True)
   subprocess.run([str(exe)],check=True)

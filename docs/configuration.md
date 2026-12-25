@@ -5135,6 +5135,15 @@ default, matching the Playnite picker. Vibepollo also reads Steam's local user
 play-history and `appinfo.vdf` caches to rank installed games for recent-game
 synchronization without requiring a Steam Web API key or a public profile.
 
+### steam_sync_collections
+
+Copies the collections made in the Steam client onto the matching games in
+Vibepollo's library, and follows later changes in Steam. Vibepollo only reads
+Steam's data. Collections you make in Vibepollo are kept separately and are
+never changed by this. Steam's own “Hidden” collection is not copied.
+
+Default: `true`
+
 ## Lutris Integration
 
 ### lutris_enabled
@@ -5172,6 +5181,71 @@ enabled, a direct Steam entry with the same Steam app ID wins, so duplicate
 catalog entries are not created.
 
 Default: `false`
+
+## Xbox Integration
+
+Windows only. See also [the Home screen](gameserver-home.md).
+
+### xbox_enabled
+
+Finds games installed by the Xbox app and lists them in the library.
+
+Default: `false`
+
+### xbox_auto_sync
+
+Adds newly installed Xbox games to the library automatically.
+
+Default: `true`
+
+### xbox_autosync_remove_uninstalled
+
+Removes automatically added Xbox games once they are uninstalled. Entries you
+added yourself are never removed.
+
+Default: `true`
+
+### xbox_catalog
+
+Downloads the list of PC Game Pass games from Microsoft, at most once a day, so
+games that are not installed yet can be offered for installation. The endpoints
+are not documented by Microsoft and may stop working; installed games are not
+affected if that happens. No account information is sent.
+
+Default: `true`
+
+### xbox_exclude_games
+
+JSON array of package family names (or objects containing `id` and optional
+`name`) to leave out of the library.
+
+Default: `[]`
+
+## Home Screen
+
+The Home screen is a full-screen game picker shown on the host while a device is
+connected. See [the Home screen](gameserver-home.md) for how it works and for the
+interface client apps can use.
+
+### home_mode
+
+What a device sees when it asks for the list of applications.
+
+- `only`: just Home (and the Remote Input and Remote Monitor entries). Games are started from Home.
+- `first`: Home, followed by the full list.
+- `off`: the full list without Home, as in earlier versions.
+
+Home needs a desktop session and Microsoft Edge, Google Chrome or Chromium on the
+host. When none is available the full list is shown whatever this is set to.
+
+Default: `only`
+
+### home_browser
+
+Full path of the browser that shows Home. Leave it empty to use the first
+supported one that is installed.
+
+Default: empty
 
 ## Playnite Integration
 

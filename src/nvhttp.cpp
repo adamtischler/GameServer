@@ -46,6 +46,9 @@
 #include "audio.h"
 #include "config.h"
 #include "confighttp.h"
+#include "home.h"
+#include "home_api.h"
+#include "home_surface.h"
 #include "host_stream_control.h"
 #ifdef _WIN32
   #include "platform/windows/hotkey_manager.h"
@@ -3859,6 +3862,63 @@ namespace nvhttp {
     }
   }
 
+  // Companion adapter for home_api: a paired client certificate stands in for
+  // the web login, with the client's usual view and launch permissions.
+  void paired_home_request(resp_https_t response, req_https_t request, PERM required, const std::function<home::api::reply_t(const home::api::caller_t &)> &run) {
+    home::api::reply_t reply;
+    const auto client = get_verified_cert(request);
+    if (request->header.count("Origin") != 0) {
+      // The companion is a native client. A browser that holds a client
+      // certificate must not be steered here by some other website.
+      reply = {403, {{"status", false}, {"code", "forbidden"}, {"error", "Browser requests are not accepted here."}}};
+    } else if (!client || client->uuid.empty()) {
+      reply = {401, {{"status", false}, {"code", "not_paired"}, {"error", "Pair this device first."}}};
+    } else if (!has_client_perm(client, required)) {
+      reply = {403, {{"status", false}, {"code", "not_permitted"}, {"error", "This device is not allowed to do that. Change its permissions in the host's web UI."}}};
+    } else {
+      try {
+        reply = run({client->uuid});
+      } catch (const std::exception &e) {
+        BOOST_LOG(error) << "Home request failed: " << e.what();
+        reply = {500, {{"status", false}, {"code", "internal"}, {"error", "Something went wrong on the PC."}}};
+      }
+    }
+    SimpleWeb::CaseInsensitiveMultimap headers {
+      {"Content-Type", "application/json"},
+      {"Cache-Control", "no-store"},
+    };
+    response->close_connection_after_response = true;
+    response->write(static_cast<SimpleWeb::StatusCode>(reply.status), reply.body.dump(), headers);
+  }
+
+  int switch_session_app(const std::string &app_uuid, const std::optional<std::string> &client_uuid) {
+    host_stream_control::start_guard_t admission {host_stream_control::request_ticket()};
+    if (!admission) {
+      return 503;
+    }
+    std::lock_guard launch_lock {launch_request_mutex};
+    // Finish an exit that has not been observed yet, so that the session's
+    // state is current before deciding what to replace.
+    (void) proc::proc.running();
+    std::unique_lock<std::mutex> lifecycle_lock {stream_lifecycle_gate};
+    if (stream::session::teardown_sessions.load(std::memory_order_acquire) != 0) {
+      return 503;
+    }
+    std::unique_lock normal_transition_lock {normal_http_app_transition_mutex};
+    const auto session = proc::proc.active_session_guard();
+    if (!session.has_active_app || !has_stream_session_activity()) {
+      return 409;
+    }
+    if (client_uuid && *client_uuid != session.client_uuid) {
+      return 403;
+    }
+    const auto app = proc::proc.resolve_app("", app_uuid);
+    if (!app || app->remote_monitor_profile) {
+      return 404;
+    }
+    return proc::proc.switch_app(*app);
+  }
+
     // `quiet` keeps high-frequency background polls (e.g. ServerCommand) at debug level
     // so a client that legitimately lacks the permission doesn't flood the log.
     inline void log_permission_denied(
@@ -4241,6 +4301,12 @@ namespace nvhttp {
       if constexpr (std::is_same_v<SunshineHTTPS, T>) {
         if (pair_status) {
           tree.put("root.PowerActionVersion", 1);
+          // See docs/gameserver-home.md. The companion starts here instead of
+          // showing its own copy of the library.
+          tree.put("root.GameServerHomeVersion", home::api::version);
+          const auto home_app = proc::proc.resolve_app("", home::app_uuid);
+          const bool home_listed = home::listed(home::settings.mode, home::surface::available(), home::app_uuid);
+          tree.put("root.GameServerHomeAppId", home_app && home_listed ? home_app->id : "0");
           tree.put("root.SleepSupported", power_action::native_sleep_supported() ? 1 : 0);
           tree.put("root.SleepAllowed", sleep_allowed ? 1 : 0);
         }
@@ -4426,8 +4492,11 @@ namespace nvhttp {
         const bool expose_active_game =
           remote_session::exposes_active_game(caller, game, remote_gate.owner, remote_gate.active, replacement_confirmation_active) &&
           !(config::input.enable_input_only_mode && current_appid != proc::input_only_app_id);
-        tree.put("root.currentgame", expose_active_game ? current_appid : 0);
-        tree.put("root.currentgameuuid", expose_active_game ? proc::proc.get_running_app_uuid() : "");
+        // A session that started on Home stays "Home" to clients whatever game
+        // it shows, so they reconnect to it instead of offering to end it.
+        const auto home_app = proc::proc.home_session() ? proc::proc.resolve_app("", home::app_uuid) : std::nullopt;
+        tree.put("root.currentgame", !expose_active_game ? 0 : home_app ? static_cast<int>(util::from_view(home_app->id)) : current_appid);
+        tree.put("root.currentgameuuid", !expose_active_game ? "" : home_app ? home_app->uuid : proc::proc.get_running_app_uuid());
         tree.put("root.state", expose_active_game ? "SUNSHINE_SERVER_BUSY" : "SUNSHINE_SERVER_FREE");
       } else {
         tree.put("root.currentgame", 0);
@@ -4645,6 +4714,7 @@ namespace nvhttp {
         const bool should_hide_inactive_apps = show_terminate_entry;
 
         auto app_list = proc::proc.get_apps();
+        const bool home_available = home::surface::available();
 
         std::vector<const proc::ctx_t *> visible_apps;
         visible_apps.reserve(app_list.size());
@@ -4660,6 +4730,14 @@ namespace nvhttp {
             }
           } else if (appid == proc::terminate_app_id) {
             include = show_terminate_entry;
+          }
+
+          // A remote control or an application this client is already using
+          // stays reachable whatever Home hides.
+          if (appid != proc::input_only_app_id && appid != proc::terminate_app_id && !app.remote_monitor_profile &&
+              (appid != current_appid || proc::proc.home_session()) &&
+              !home::listed(home::settings.mode, home_available, app.uuid)) {
+            include = false;
           }
 
           if (!include) {
@@ -4875,9 +4953,11 @@ namespace nvhttp {
       // Resume request, not a second process launch.
       if (synthetic_control == remote_session::control_e::none && current_appid > 0) {
         if (const auto active_app = proc::proc.resolve_app(current_appid)) {
-          const bool requests_active_app =
-            !appuuid_str.empty() ? appuuid_str == active_app->uuid :
-                                   util::from_view(appid_str) == util::from_view(active_app->id);
+          const auto home_app = proc::proc.home_session() ? proc::proc.resolve_app("", home::app_uuid) : std::nullopt;
+          const auto requests = [&](const proc::ctx_t &app) {
+            return !appuuid_str.empty() ? appuuid_str == app.uuid : util::from_view(appid_str) == util::from_view(app.id);
+          };
+          const bool requests_active_app = requests(*active_app) || (home_app && requests(*home_app));
           if (requests_active_app) {
             remote_session::clear_app_replacement_confirmation(request_client_identity.uuid);
             g.disable();
@@ -7437,6 +7517,48 @@ launch_session->exact_target_hold.reset();
     https_server.resource["^/power-actions/v1/sleep$"]["POST"] = [run_blocking_nvhttp](auto response, auto request) {
       run_blocking_nvhttp(response, "SleepAccepted", [response, request] { post_sleep(response, request); });
     };
+    const auto home_query = [run_discovery_nvhttp](auto run) {
+      return [run_discovery_nvhttp, run](auto response, auto request) {
+        run_discovery_nvhttp([response, request, run] {
+          paired_home_request(response, request, PERM::_all_actions, [&](const auto &caller) {
+            return run(caller, request->parse_query_string());
+          });
+        });
+      };
+    };
+    https_server.resource["^/gameserver/v1/library$"]["GET"] = home_query([](const auto &caller, const auto &) {
+      return home::api::library(caller);
+    });
+    https_server.resource["^/gameserver/v1/session$"]["GET"] = home_query([](const auto &caller, const auto &) {
+      return home::api::session(caller);
+    });
+    https_server.resource["^/gameserver/v1/installable$"]["GET"] = home_query([](const auto &, const auto &args) {
+      return home::api::installable(get_arg(args, "provider", ""), get_arg(args, "q", ""));
+    });
+    https_server.resource["^/gameserver/v1/installs$"]["GET"] = home_query([](const auto &, const auto &) {
+      return home::api::installs();
+    });
+    const auto home_command = [run_blocking_nvhttp](auto run) {
+      return [run_blocking_nvhttp, run](auto response, auto request) {
+        run_blocking_nvhttp(response, "home", [response, request, run] {
+          paired_home_request(response, request, PERM::launch, [&](const auto &caller) {
+            return run(home::api::parse_body(request->content.string()), caller);
+          });
+        });
+      };
+    };
+    https_server.resource["^/gameserver/v1/launch$"]["POST"] = home_command([](const auto &input, const auto &caller) {
+      return home::api::launch(input, caller);
+    });
+    https_server.resource["^/gameserver/v1/home$"]["POST"] = home_command([](const auto &input, const auto &caller) {
+      return home::api::control(input, caller);
+    });
+    https_server.resource["^/gameserver/v1/action$"]["POST"] = home_command([](const auto &input, const auto &caller) {
+      return home::api::action(input, caller);
+    });
+    https_server.resource["^/gameserver/v1/install$"]["POST"] = home_command([](const auto &input, const auto &) {
+      return home::api::install(input);
+    });
     https_server.resource["^/pair/?$"]["GET"] = pair<SunshineHTTPS>;
     https_server.resource["^/pair/?$"]["POST"] = pair<SunshineHTTPS>;
     https_server.resource["^/unpair/?$"]["GET"] = unpair<SunshineHTTPS>;
