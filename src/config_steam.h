@@ -18,6 +18,8 @@ namespace config {
     // Compatibility/runtime manifests are excluded by default. This opt-in
     // exists for users who intentionally expose Steam tools in their catalog.
     bool include_tools = false;
+    // Mirror the collections made in the Steam client onto synced games.
+    bool sync_collections = true;
     std::vector<std::string> exclude_games;
     std::vector<id_name_t> exclude_games_meta;
   };

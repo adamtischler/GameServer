@@ -20,8 +20,13 @@ def main():
     target = 'int proc_t::execute(const ctx_t &app,' in source
     signature = ('int proc_t::execute(const ctx_t &app,' if target else 'int proc_t::execute(int app_id,')
     execute = function(source, signature)
+    forward = ''
+    if 'int proc_t::start_app(' in source:
+        # execute() forwards to start_app(), which in-stream switching shares.
+        forward = execute + '\n'
+        execute = function(source, 'int proc_t::start_app(')
     boundary = '#ifdef _WIN32' if target else '    // Ensure starting from a clean slate'
-    prefix = execute[:execute.index(boundary)]
+    prefix = forward + execute[:execute.index(boundary)]
     argument = 'const ctx_t &app' if target else 'int app_id'
     call = 'process.app' if target else '42'
     admission = (ROOT / 'src/host_stream_control.h').exists()
@@ -39,6 +44,7 @@ struct proc_t {
   int body_reached = 0;
   std::optional<ctx_t> resolve_app(int) { return app; }
   int execute(ARGUMENT, std::shared_ptr<rtsp_stream::launch_session_t> launch_session, bool config_read_gate_held);
+  int start_app(const ctx_t &requested_app, std::shared_ptr<rtsp_stream::launch_session_t> launch_session, bool config_read_gate_held, bool in_session);
 };
 PREFIX
   ++body_reached;

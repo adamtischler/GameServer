@@ -592,6 +592,18 @@ namespace boost_process_shim {
         }
       }
     };
+
+    // The host blocks termination signals so that one thread can wait for
+    // them, and children inherit that. Without this an application never sees
+    // the polite exit request and is killed only after its full timeout.
+    struct signal_mask_initer {
+      std::error_code on_exec_setup(v2::posix::default_launcher &, const v2::filesystem::path &, const char *const *) {
+        sigset_t none;
+        sigemptyset(&none);
+        const int error = ::pthread_sigmask(SIG_SETMASK, &none, nullptr);
+        return error ? std::error_code(error, std::system_category()) : std::error_code {};
+      }
+    };
 #endif
   }  // namespace detail
 

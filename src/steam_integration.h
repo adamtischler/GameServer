@@ -66,6 +66,8 @@ namespace platf::steam {
     std::uint64_t playtime_minutes = 0;
     std::uint32_t state_flags = 0;
     std::uint64_t last_updated = 0;
+    // Names of the Steam collections that contain this game, sorted.
+    std::vector<std::string> collections;
   };
 
   // Discover installed games from the supplied Steam roots. A root may be a

@@ -36,7 +36,28 @@ export async function localRoute(
   });
 }
 
-export const test = base.extend<{ updaterNetworkAudit: UpdaterNetworkAudit }>({
+export const test = base.extend<{
+  updaterNetworkAudit: UpdaterNetworkAudit;
+  settingsLevel: 'simple' | 'advanced';
+  openSettingsLevel: void;
+}>({
+  // The settings page opens on its short list. Most specs exercise individual
+  // host settings, so they start with the advanced list already chosen.
+  settingsLevel: ['advanced', { option: true }],
+  openSettingsLevel: [
+    async ({ context, settingsLevel }, use) => {
+      await context.addInitScript((level) => {
+        try {
+          if (localStorage.getItem('vibepollo.settings.level') === null)
+            localStorage.setItem('vibepollo.settings.level', level);
+        } catch {
+          // Opaque origins have no storage.
+        }
+      }, settingsLevel);
+      await use();
+    },
+    { auto: true },
+  ],
   updaterNetworkAudit: [async ({ context }, use, testInfo) => {
     const audit: UpdaterNetworkAudit = {
       defaultReleaseRequests: [],

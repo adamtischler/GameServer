@@ -42,7 +42,10 @@
 #include "session_history.h"
 #include "state_storage.h"
 #include "shutdown_phase.h"
+#include "home.h"
+#include "home_surface.h"
 #include "steam_auto_sync.h"
+#include "xbox_provider.h"
 #ifdef __linux__
   #include "lutris_auto_sync.h"
 #endif
@@ -779,6 +782,16 @@ int main(int argc, char *argv[]) {
   auto steam_autosync_guard = util::fail_guard([]() {
     platf::steam::autosync::stop();
   });
+  platf::xbox::start();
+  auto xbox_guard = util::fail_guard([]() {
+    platf::xbox::stop();
+  });
+  // Only a session that has Home can be sent back to it.
+  home::show_handler = []() {
+    if (proc::proc.home_session()) {
+      home::surface::show();
+    }
+  };
 #ifdef __linux__
   platf::lutris::autosync::start();
   auto lutris_autosync_guard = util::fail_guard([]() {
@@ -1119,6 +1132,8 @@ int main(int argc, char *argv[]) {
   platf::lutris::autosync::stop();
   lutris_autosync_guard.disable();
 #endif
+  platf::xbox::stop();
+  xbox_guard.disable();
   shutdown_phase_state.set(shutdown_phase::phase_e::steam_autosync_stop);
   platf::steam::autosync::stop();
   steam_autosync_guard.disable();

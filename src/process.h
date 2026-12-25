@@ -113,6 +113,17 @@ namespace proc {
     // mutation when terminal admission is closed; an admitted execute stays counted.
     int execute(const ctx_t &_app, std::shared_ptr<rtsp_stream::launch_session_t> launch_session, bool config_read_gate_held = false);
 
+    // Replace the running application without ending the stream. The display,
+    // audio, input and per-device settings of the session are kept. The caller
+    // owns stream lifecycle serialization, as for execute(). Returns 0, or 409
+    // when there is no session to switch.
+    int switch_app(const ctx_t &app);
+
+    // True while the session shows Home or returns to it after a game.
+    bool home_session() const {
+      return _home_session;
+    }
+
     /**
      * @return `_app_id` if a process is running, otherwise returns `0`
      */
@@ -176,11 +187,17 @@ namespace proc {
   private:
     int observe_app(bool paused_only);
     int running_locked();
+    int start_app(const ctx_t &app, std::shared_ptr<rtsp_stream::launch_session_t> launch_session, bool config_read_gate_held, bool in_session);
+    // Stop the application and run its undo commands, leaving the session alone.
+    void stop_app();
     friend void refresh(const std::string &file_name, bool needs_terminate);
     catalog::state_view_t catalog_state();
     int launch_app_commands(bool stream_lifecycle_lock_held, bool config_read_gate_held = false);
 
     std::atomic<int> _app_id {0};
+    std::atomic_bool _home_session {false};
+    // Set while start_app() replaces an application inside a live session.
+    bool _in_session_switch {false};
     std::string _app_name;
 
     bp::environment _env;

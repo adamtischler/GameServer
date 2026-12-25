@@ -157,6 +157,34 @@ TEST(BoostProcessShim, DetachedChildIsCollectedWithoutReapingItsNeighbor) {
   EXPECT_EQ(WEXITSTATUS(status), 7);
 }
 
+TEST(BoostProcessShim, ChildReceivesTerminationSignalsTheHostBlocks) {
+  sigset_t blocked;
+  sigset_t previous;
+  sigemptyset(&blocked);
+  sigaddset(&blocked, SIGTERM);
+  ASSERT_EQ(pthread_sigmask(SIG_BLOCK, &blocked, &previous), 0);
+  boost::process::v2::process child(
+    boost::asio::system_executor(), "/bin/sleep", std::vector<std::string> {"30"}, boost_process_shim::detail::signal_mask_initer {}
+  );
+  ASSERT_EQ(kill(child.id(), SIGTERM), 0);
+  int status = 0;
+  pid_t reaped = 0;
+  for (int attempt = 0; attempt < 200 && reaped == 0; ++attempt) {
+    reaped = waitpid(child.id(), &status, WNOHANG);
+    if (reaped == 0) usleep(10000);
+  }
+  if (reaped == 0) {
+    kill(child.id(), SIGKILL);
+    waitpid(child.id(), &status, 0);
+  }
+  child.detach();
+  // The host itself must keep blocking the signal.
+  sigset_t current;
+  pthread_sigmask(SIG_SETMASK, &previous, &current);
+  EXPECT_TRUE(sigismember(&current, SIGTERM));
+  EXPECT_TRUE(WIFSIGNALED(status) && WTERMSIG(status) == SIGTERM);
+}
+
 TEST(LinuxProcessGroup, ObservationNeverReapsExitedLeader) {
   const auto pid = completed_child(7, true);
   ASSERT_GT(pid, 0);

@@ -45,6 +45,8 @@
 #include "display_device.h"
 #include "display_helper_integration.h"
 #include "config_steam.h"
+#include "config_xbox.h"
+#include "home.h"
 #include "entry_handler.h"
 #include "file_handler.h"
 #include "globals.h"
@@ -2362,7 +2364,9 @@ namespace config {
     // Provider settings are cross-platform. Playnite remains Windows-only,
     // while Steam's parser enforces the Linux Steam-only policy.
     managed_app_focus::settings = managed_app_focus::parse_policy(vars);
+    home::settings = home::parse_settings(vars);
     config::apply_steam(vars);
+    config::apply_xbox(vars);
 #ifdef __linux__
     config::apply_lutris(vars);
 #endif

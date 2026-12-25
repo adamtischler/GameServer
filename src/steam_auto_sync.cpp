@@ -79,6 +79,7 @@ namespace platf::steam::autosync {
             try {
               if (platf::steam::available()) {
                 auto catalog = platf::steam::discover_catalog();
+                platf::steam::sync::policy::apply_collection_policy(catalog, settings.sync_collections);
                 const auto fingerprint = source_fingerprint(catalog);
                 if (!have_fingerprint || fingerprint != previous_fingerprint ||
                     std::chrono::steady_clock::now() >= next_artwork_retry) {

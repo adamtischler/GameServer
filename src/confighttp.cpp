@@ -56,6 +56,7 @@
 #include "file_handler.h"
 #include "globals.h"
 #include "http_auth.h"
+#include "home_api.h"
 #include "httpcommon.h"
 #include "https_listener_diagnostics.h"
 #include "platform/common.h"
@@ -588,6 +589,14 @@ namespace confighttp {
   void getSteamGames(resp_https_t response, req_https_t request);
   void postSteamForceSync(resp_https_t response, req_https_t request);
   void postSteamLaunch(resp_https_t response, req_https_t request);
+
+  // Home and Xbox endpoints, implemented in confighttp_home.cpp.
+  bool authenticate_home(resp_https_t response, req_https_t request);
+  void postHomeSession(resp_https_t response, req_https_t request);
+  void runHome(resp_https_t response, req_https_t request, const std::function<home::api::reply_t(const nlohmann::json &)> &run);
+  void getXboxStatus(resp_https_t response, req_https_t request);
+  void postXboxForceSync(resp_https_t response, req_https_t request);
+  void postAppCollections(resp_https_t response, req_https_t request);
 
 #ifdef __linux__
   void getLutrisStatus(resp_https_t response, req_https_t request);
@@ -6400,6 +6409,8 @@ namespace confighttp {
     blocking_route_pool.start(1);
     thread_pool_util::ThreadPool metadata_route_pool;
     metadata_route_pool.start(1);
+    thread_pool_util::ThreadPool home_route_pool;
+    home_route_pool.start(2);
     clear_token_route_catalog();
     auto register_api_route = [&](const char *pattern, const char *method, const auto &handler, bool stream_start = false) {
       server.resource[pattern][method] = [method, handler, stream_start](resp_https_t response, req_https_t request) {
@@ -6554,6 +6565,60 @@ namespace confighttp {
 #if defined(_WIN32) || defined(__linux__)
     register_api_route("^/api/frame-limiter/status$", "GET", getFrameLimiterStatus);
 #endif
+    register_api_route("^/api/apps/collections$", "POST", postAppCollections);
+    register_blocking_api_route("^/api/xbox/status$", "GET", getXboxStatus);
+    register_blocking_api_route("^/api/xbox/force_sync$", "POST", postXboxForceSync);
+
+    // Home does its own authentication: its page holds a token that opens these
+    // routes and nothing else. Starting a game can take seconds, so commands and
+    // library scans never run on the web server's own thread.
+    const auto home_route = [&](const char *pattern, const char *method, auto run) {
+      server.resource[pattern][method] = [&home_route_pool, run](resp_https_t response, req_https_t request) {
+        if (!authenticate_home(response, request)) {
+          return;
+        }
+        home_route_pool.push([response, request, run]() {
+          runHome(response, request, [&](const nlohmann::json &input) {
+            return run(input, request->parse_query_string());
+          });
+        });
+      };
+    };
+    const auto argument = [](const args_t &args, const char *name) {
+      const auto found = args.find(name);
+      return found == args.end() ? std::string {} : found->second;
+    };
+    server.resource["^/api/home/v1/token$"]["POST"] = postHomeSession;
+    home_route("^/api/home/v1/library$", "GET", [](const auto &, const auto &) {
+      return home::api::library({});
+    });
+    home_route("^/api/home/v1/session$", "GET", [](const auto &, const auto &) {
+      return home::api::session({});
+    });
+    home_route("^/api/home/v1/installable$", "GET", [argument](const auto &, const auto &args) {
+      return home::api::installable(argument(args, "provider"), argument(args, "q"));
+    });
+    home_route("^/api/home/v1/installs$", "GET", [](const auto &, const auto &) {
+      return home::api::installs();
+    });
+    home_route("^/api/home/v1/launch$", "POST", [](const auto &input, const auto &) {
+      return home::api::launch(input, {});
+    });
+    home_route("^/api/home/v1/home$", "POST", [](const auto &input, const auto &) {
+      return home::api::control(input, {});
+    });
+    home_route("^/api/home/v1/action$", "POST", [](const auto &input, const auto &) {
+      return home::api::action(input, {});
+    });
+    home_route("^/api/home/v1/install$", "POST", [](const auto &input, const auto &) {
+      return home::api::install(input);
+    });
+    server.resource["^/api/home/v1/cover/([A-Fa-f0-9-]+)$"]["GET"] = [](resp_https_t response, req_https_t request) {
+      if (authenticate_home(response, request)) {
+        auto reply = configured_cover_reply(request->path_match[1], "");
+        response->write(reply.code, reply.body, reply.headers);
+      }
+    };
     register_api_route("^/api/steam/status$", "GET", getSteamStatus);
     register_api_route("^/api/steam/games$", "GET", getSteamGames);
     register_api_route("^/api/steam/force_sync$", "POST", postSteamForceSync);
@@ -6641,8 +6706,10 @@ namespace confighttp {
     tcp.join();
     blocking_route_pool.stop();
     metadata_route_pool.stop();
+    home_route_pool.stop();
     blocking_route_pool.join();
     metadata_route_pool.join();
+    home_route_pool.join();
     webrtc_stream::shutdown_all_sessions();
     // std::jthread (cleanup_thread) auto-joins on destruction, no need for joinable/join
   }

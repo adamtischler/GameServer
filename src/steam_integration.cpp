@@ -1,6 +1,8 @@
 /** @file src/steam_integration.cpp */
 #include "steam_integration.h"
 
+#include "steam_collections.h"
+
 #if defined(__linux__)
   #include "provider_scan_protocol.h"
 #endif
@@ -864,6 +866,31 @@ namespace {
     }
   }
 
+  // Collections and Steam's own library artwork cache name games that were
+  // never played on this PC, which play history alone cannot reveal.
+  void apply_library_metadata(const fs::path &steam_root, std::map<std::uint32_t, platf::steam::game_t> &games) {
+    const auto ensure = [&games](std::uint32_t id) -> platf::steam::game_t & {
+      auto [found, inserted] = games.try_emplace(id);
+      if (inserted) {
+        found->second.app_id = id;
+        found->second.stable_id = "steam:" + std::to_string(id);
+      }
+      return found->second;
+    };
+    for (auto &[id, names] : platf::steam::collections_by_app(platf::steam::read_collections(steam_root))) {
+      ensure(id).collections = std::move(names);
+    }
+    std::error_code ec;
+    for (const auto &entry : fs::directory_iterator(steam_root / "appcache/librarycache", ec)) {
+      const auto name = entry.path().filename().string();
+      std::uint32_t id = 0;
+      const auto parsed = std::from_chars(name.data(), name.data() + name.size(), id);
+      if (parsed.ec == std::errc {} && parsed.ptr == name.data() + name.size() && id != 0 && entry.is_directory(ec)) {
+        ensure(id);
+      }
+    }
+  }
+
   [[maybe_unused]] void apply_proton_metadata(platf::steam::game_t &game) {
     if (game.launch_os != "windows") {
       return;
@@ -1269,6 +1296,7 @@ namespace platf::steam {
       }
       try {
         apply_user_metadata(steam_root, found, true);
+        apply_library_metadata(steam_root, found);
         enrich_from_appinfo(steam_root / "appcache/appinfo.vdf", found);
       } catch (...) {
         // Preserve installed discovery if Steam is rewriting either cache.

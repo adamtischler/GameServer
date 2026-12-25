@@ -21,8 +21,10 @@ import ClientSettingsEditor, {
   type DisplayDevice,
   type HdrProfileEntry,
 } from '@/components/devices/ClientSettingsEditor.vue';
+import DeviceQuickSetup from '@/components/devices/DeviceQuickSetup.vue';
 import DisplayTopologyEditor from '@/components/devices/DisplayTopologyEditor.vue';
 import { settingsDefaults } from '@/configs/settingsSchema';
+import { parseSettingsLevel, SETTINGS_LEVEL_STORAGE_KEY } from '@/configs/simpleSettings';
 import { formatRelativeTime } from '@/utils/format';
 
 const { locale, t } = useI18n();
@@ -442,6 +444,34 @@ function syncDrafts(incoming: PairedDevice[]): void {
     if (!uuids.has(uuid)) delete draftOrigins.value[uuid];
   }
   openEditors.value = new Set([...openEditors.value].filter((uuid) => uuids.has(uuid)));
+}
+
+/** Devices whose full list of options is shown; follows the Settings switch. */
+const fullEditors = ref<Record<string, boolean>>({});
+
+function showsAllOptions(uuid: string): boolean {
+  if (uuid in fullEditors.value) return fullEditors.value[uuid];
+  try {
+    return (
+      parseSettingsLevel(window.localStorage.getItem(SETTINGS_LEVEL_STORAGE_KEY)) === 'advanced'
+    );
+  } catch {
+    return false;
+  }
+}
+
+const presetsSupported = computed(() =>
+  /windows|linux/i.test(metadata.value.platform || platform.value),
+);
+
+function otherDevices(uuid: string) {
+  return devices.value
+    .filter((device) => device.uuid !== uuid && drafts.value[device.uuid])
+    .map((device) => ({
+      uuid: device.uuid,
+      name: deviceDisplayName(device),
+      draft: drafts.value[device.uuid],
+    }));
 }
 
 function resetDraft(device: PairedDevice): void {
@@ -1056,7 +1086,31 @@ onBeforeUnmount(() => {
                 v-if="editorIsOpen(device.uuid) && drafts[device.uuid]"
                 :id="`device-editor-panel-${device.uuid}`"
               >
+                <DeviceQuickSetup
+                  v-model="drafts[device.uuid]"
+                  :others="otherDevices(device.uuid)"
+                  :presets-supported="presetsSupported"
+                  :compact="showsAllOptions(device.uuid)"
+                  :busy="busyUuid === device.uuid"
+                  :control-id-prefix="`client-${device.uuid}`"
+                  @save="saveDevice(device)"
+                  @cancel="resetDraft(device)"
+                />
+                <AppButton
+                  variant="tertiary"
+                  size="compact"
+                  icon="settings"
+                  :label="
+                    t(
+                      showsAllOptions(device.uuid)
+                        ? 'ui.devices.quick.less'
+                        : 'ui.devices.quick.more',
+                    )
+                  "
+                  @click="fullEditors[device.uuid] = !showsAllOptions(device.uuid)"
+                />
                 <ClientSettingsEditor
+                  v-if="showsAllOptions(device.uuid)"
                   v-model="drafts[device.uuid]"
                   :common-settings="commonSettings"
                   :metadata="{ ...metadata, platform: metadata.platform || platform }"

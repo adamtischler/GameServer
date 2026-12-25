@@ -83,6 +83,10 @@ namespace proc {
     // lets the shared process tracker own the real Wine/native process.
     std::string lutris_id;
     std::string lutris_directory;
+    // Xbox app games start through a shell activation, so their install folder
+    // is what identifies the running game too.
+    std::string xbox_id;
+    std::string xbox_install_dir;
     // When present, this app should be launched via Playnite instead of direct cmd.
     std::string playnite_id;
     // When true, launch Playnite in fullscreen mode via the helper.

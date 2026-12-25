@@ -21,8 +21,12 @@ def statement(text,signature):
  start=text.index(signature);end=text.index('\n    };',start)+len('\n    };');return text[start:end]
 web=(root/'src/confighttp.cpp').read_text();nv=(root/'src/nvhttp.cpp').read_text();process=(root/'src/process.cpp').read_text()
 whole_execute=body(process,'  int proc_t::execute(')
-cut=whole_execute.index('#ifdef _WIN32') if 'const ctx_t &app' in whole_execute else whole_execute.index('    // Ensure starting from a clean slate')
-execute_entry=whole_execute[:cut]
+# Starting and in-stream switching share start_app(); execute() only forwards.
+execute_forward=''
+if '  int proc_t::start_app(' in process:
+ execute_forward=whole_execute+'\n';whole_execute=body(process,'  int proc_t::start_app(')
+cut=whole_execute.index('#ifdef _WIN32') if 'const ctx_t &' in whole_execute else whole_execute.index('    // Ensure starting from a clean slate')
+execute_entry=execute_forward+whole_execute[:cut]
 is_target='  void launchApp(' in web
 rtsp=(root/'src/rtsp.cpp').read_text()
 rtsp_start=rtsp.index('    template<class Function>\n    void run_startup(')
@@ -77,6 +81,7 @@ namespace proc {
   int running(){return app_id.load();}
   void terminate(){host_stream_control::activity_guard_t guard;if(guard)app_id=-1;}
   int execute(const ctx_t &app,std::shared_ptr<rtsp_stream::launch_session_t> launch_session,bool config_read_gate_held=false);
+  int start_app(const ctx_t &requested_app,std::shared_ptr<rtsp_stream::launch_session_t> launch_session,bool config_read_gate_held,bool in_session);
   int execute(int app_id,std::shared_ptr<rtsp_stream::launch_session_t> launch_session,bool config_read_gate_held=false);
  } proc;
 '''
@@ -95,6 +100,7 @@ namespace nvhttp {
  std::mutex &stream_lifecycle_mutex(){if(lifecycle_request)lifecycle_request();return lifecycle;}
  [[maybe_unused]] std::shared_ptr<rtsp_stream::launch_session_t> make_launch_session(bool,bool,const std::map<std::string,std::string>&,const crypto::named_cert_t*){++launch_sessions;return std::make_shared<rtsp_stream::launch_session_t>();}
 '''
+if execute_forward:entry_tail=entry_tail.replace('(void)app;','(void)app; (void)in_session;')
 if not is_target:entry_tail=entry_tail.replace('(void)app;','(void)app_id;').replace('++executions;app_id=1;','++executions;this->app_id=1;')
 common=r'''
 }

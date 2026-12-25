@@ -32,7 +32,10 @@ Vibepollo is an AI‑enhanced version of Apollo, a popular remote streaming appl
 * **Focused Configuration Interface**
   Vibepollo includes a responsive, dependency-light browser interface built around the tasks people perform most often: selecting a streaming display, tuning frame pacing, managing games and devices, checking sessions, and recovering the host. The Everyday page groups display, smoothness, PyroWave, Remote Monitor, and game-library setup, while less common controls remain organized by domain.
 
-* **Game Library Sync (Playnite, Steam, Lutris)**
+* **Home: change games without ending the stream**
+  Connect once and land on a full-screen start page made for a controller. Pick a game, go back, pick another: the resolution, HDR and sound stay as they are. Home shows your Steam collections and Xbox games, and can start installs. See [Home and the companion API](docs/gameserver-home.md).
+
+* **Game Library Sync (Playnite, Steam, Xbox, Lutris)**
   Deep integration with Playnite (a “launcher of launchers”) automatically syncs your recently played games with configurable expiration rules, per‑category sync, and exclusions, through a compiled Playnite plugin. Steam and Lutris libraries sync the same way, with artwork and recent-game policies. You can also add games manually from a Web UI dropdown; Vibepollo handles artwork, launching, focusing the game window, and clean termination—emulators included. The goal is a seamless, GeForce Experience–style library experience—only better.
 
 * **RTSS & NVIDIA Control Panel Integration**

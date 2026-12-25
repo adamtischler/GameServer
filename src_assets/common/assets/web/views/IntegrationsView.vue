@@ -7,6 +7,7 @@ import { useRoute } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 
 import PlaynitePolicySettings from '@/components/settings/PlaynitePolicySettings.vue';
+import XboxIntegration from '@/components/settings/XboxIntegration.vue';
 import { ApiError, apiGet, apiPatch, apiPost } from '@/api/client';
 import {
   AppButton,
@@ -49,6 +50,7 @@ interface SteamStatus {
   autosync_remove_uninstalled?: boolean;
   remove_uninstalled?: boolean;
   include_tools?: boolean;
+  sync_collections?: boolean;
   exclude_games?: Array<{ id?: string; name?: string }> | string[] | number;
 }
 
@@ -1152,7 +1154,11 @@ async function saveLutrisExclusions(): Promise<void> {
 }
 
 async function setSteamPolicy(
-  key: 'steam_auto_sync' | 'steam_sync_all_installed' | 'steam_autosync_remove_uninstalled',
+  key:
+    | 'steam_auto_sync'
+    | 'steam_sync_all_installed'
+    | 'steam_autosync_remove_uninstalled'
+    | 'steam_sync_collections',
   value: boolean,
 ): Promise<void> {
   try {
@@ -1160,6 +1166,7 @@ async function setSteamPolicy(
     if (steam.value) {
       if (key === 'steam_auto_sync') steam.value.auto_sync = value;
       else if (key === 'steam_sync_all_installed') steam.value.sync_all_installed = value;
+      else if (key === 'steam_sync_collections') steam.value.sync_collections = value;
       else steam.value.autosync_remove_uninstalled = value;
     }
     notice.value = t('ui.integrations.notices.providerUpdated');
@@ -1410,6 +1417,29 @@ function libraryRequest(
                   />
                   <span class="vs-switch__track" aria-hidden="true" />
                   <span class="vs-sr-only">{{ t('ui.integrations.steam.autoSync') }}</span>
+                </label>
+              </SettingRow>
+              <SettingRow
+                class="steam-setting-row"
+                :label="t('ui.integrations.steam.syncCollections')"
+                :description="t('ui.integrations.steam.syncCollectionsDescription')"
+                control-id="steam-sync-collections"
+              >
+                <label class="vs-switch">
+                  <input
+                    id="steam-sync-collections"
+                    type="checkbox"
+                    :checked="steam?.sync_collections !== false"
+                    :disabled="!steamAutoSyncEnabled()"
+                    @change="
+                      setSteamPolicy(
+                        'steam_sync_collections',
+                        ($event.target as HTMLInputElement).checked,
+                      )
+                    "
+                  />
+                  <span class="vs-switch__track" aria-hidden="true" />
+                  <span class="vs-sr-only">{{ t('ui.integrations.steam.syncCollections') }}</span>
                 </label>
               </SettingRow>
               <SettingRow
@@ -2007,6 +2037,7 @@ function libraryRequest(
           />
         </div>
       </article>
+      <XboxIntegration v-if="isWindows" />
     </section>
 
     <ConfirmDialog

@@ -13,6 +13,9 @@ namespace platf::steam::sync {
     bool is_importable(const game_t &game, bool include_tools = false);
     std::vector<game_t> filter_games(const std::vector<game_t> &games, const std::vector<config::id_name_t> &exclusions, bool include_tools = false);
     std::vector<game_t> select_games(const std::vector<game_t> &games, bool sync_all_installed, int recent_games, int recent_max_age_days, const std::vector<config::id_name_t> &exclusions = {}, bool include_tools = false, std::uint64_t now = 0);
+    // Drop imported collection names when the user turned mirroring off, so
+    // reconcile() also clears names a previous sync wrote.
+    void apply_collection_policy(std::vector<game_t> &games, bool sync_collections);
     // Reconcile only entries marked steam-managed. Existing manual and
     // Playnite entries are retained untouched. Returns whether root changed.
     bool reconcile(nlohmann::json &root, const std::vector<game_t> &games, bool remove_uninstalled = true, const std::vector<config::id_name_t> &exclusions = {}, bool include_tools = false, const std::string &source = "installed");

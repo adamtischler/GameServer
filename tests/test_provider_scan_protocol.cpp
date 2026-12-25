@@ -27,6 +27,7 @@ namespace {
     source.playtime_minutes = 456;
     source.state_flags = 4;
     source.last_updated = 789;
+    source.collections = {"Co-op", "Racing"};
     source.artwork_path = "/home/user/untrusted.jpg";
     source.launch_executable = "/games/Safe Game/game";
     source.launch_arguments = "; touch /root/should-not-run";
@@ -41,6 +42,7 @@ namespace {
     EXPECT_TRUE(decoded->available);
     EXPECT_EQ(game.app_id, 42U);
     EXPECT_EQ(game.stable_id, "steam:42");
+    EXPECT_EQ(game.collections, (std::vector<std::string> {"Co-op", "Racing"}));
     EXPECT_TRUE(game.install_dir.empty());
     EXPECT_TRUE(game.library_path.empty());
     EXPECT_TRUE(game.icon_path.empty());

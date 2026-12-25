@@ -1062,6 +1062,26 @@ export const settingsCategories: SettingsCategory[] = [
     id: 'host',
     groups: [
       {
+        id: 'home_screen',
+        fields: [
+          select(
+            'home_mode',
+            [
+              option('only', 'ui.settings.options.home_mode.only'),
+              option('first', 'ui.settings.options.home_mode.first'),
+              option('off', 'ui.settings.options.home_mode.off'),
+            ],
+            { platform: ['windows', 'linux'] },
+          ),
+          text('home_browser', {
+            platform: ['windows', 'linux'],
+            monospace: true,
+            placeholderKey: 'ui.settings.placeholders.home_browser',
+            visibleWhen: { key: 'home_mode', notEquals: 'off' },
+          }),
+        ],
+      },
+      {
         id: 'app_focus',
         fields: [
           number('app_focus_attempts', { min: 0, max: 100, step: 1 }),
@@ -1161,6 +1181,14 @@ export const settingsCategories: SettingsCategory[] = [
 
 export const settingsDefaults: Record<string, unknown> = {
   ...extendedDefaults,
+  home_mode: 'only',
+  home_browser: '',
+  steam_enabled: false,
+  steam_auto_sync: false,
+  steam_sync_all_installed: false,
+  steam_sync_collections: true,
+  xbox_enabled: false,
+  xbox_auto_sync: true,
   gamepad: 'auto',
   virtual_display_mode: 'per_client',
   virtual_display_layout: 'exclusive',
@@ -1397,7 +1425,19 @@ export const settingsDestinations: Array<{
   {
     labelKey: 'ui.integrations.steam.name',
     to: '/integrations#integration-steam',
-    keys: ['steam', 'steam_auto_sync', 'steam_exclude_games', 'steam_include_tools'],
+    keys: [
+      'steam',
+      'steam_auto_sync',
+      'steam_exclude_games',
+      'steam_include_tools',
+      'steam_sync_collections',
+    ],
+  },
+  {
+    labelKey: 'ui.integrations.xbox.name',
+    to: '/integrations#integration-xbox',
+    platform: 'windows',
+    keys: ['xbox', 'game pass', 'xbox_enabled', 'xbox_auto_sync', 'xbox_catalog'],
   },
   {
     labelKey: 'ui.integrations.lutris.name',

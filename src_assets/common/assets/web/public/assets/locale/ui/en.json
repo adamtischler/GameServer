@@ -26,14 +26,14 @@
         "unavailable": "Application unavailable"
       },
       "compatibility": {
-      "title": "Compatibility and state commands",
-      "description": "Override launch behavior and commands for this application.",
-      "default": "Use host default",
-      "addState": "Add state command",
-      "resume": "Resume command",
-      "pause": "Pause command"
-    },
-    "cover": {
+        "title": "Compatibility and state commands",
+        "description": "Override launch behavior and commands for this application.",
+        "default": "Use host default",
+        "addState": "Add state command",
+        "resume": "Resume command",
+        "pause": "Pause command"
+      },
+      "cover": {
         "alt": "{name} cover",
         "unavailable": "Configured cover unavailable",
         "unavailableLabel": "{name} cover unavailable"
@@ -513,6 +513,40 @@
       "layout": {
         "title": "Arrange client displays",
         "description": "Choose placement for extended application streams and Remote Monitor."
+      },
+      "quick": {
+        "title": "What kind of device is this?",
+        "description": "Sets up the picture for this device every time it connects.",
+        "custom": "This device has its own settings that match none of these.",
+        "preset": {
+          "common": {
+            "label": "Same as other devices",
+            "description": "Uses the choices in Settings."
+          },
+          "tv": {
+            "label": "TV",
+            "description": "Its own full screen, with HDR when the TV supports it and text sized for the resolution."
+          },
+          "handheld": {
+            "label": "Handheld",
+            "description": "Its own full screen with slightly larger text, for a Steam Deck or similar."
+          },
+          "phone": {
+            "label": "Phone or tablet",
+            "description": "Its own full screen with large text that is easy to touch."
+          },
+          "laptop": {
+            "label": "Laptop or desktop",
+            "description": "Its own full screen, with text sized for the resolution."
+          }
+        },
+        "copy": "Copy from another device",
+        "copy_description": "Copies picture and stream settings. The name, permissions and commands stay as they are.",
+        "copy_choose": "Choose a device",
+        "copy_action": "Copy",
+        "save": "Save device",
+        "more": "Show all options",
+        "less": "Show fewer options"
       }
     },
     "integrations": {
@@ -615,7 +649,7 @@
         "vigemCompleted": "The ViGEmBus installer completed.",
         "vulkanRefreshed": "The Vulkan HDR layer registration was refreshed."
       },
-  "playnite": {
+      "playnite": {
         "description": "Synchronizes installed games and metadata through the Vibepollo extension.",
         "shortDescription": "Library synchronization and launch integration.",
         "policies_title": "Library and launch policies"
@@ -704,7 +738,9 @@
         "selectionDescription": "Exclude games from automatic synchronization without removing them from your Steam library.",
         "selectionTitle": "Choose synchronized games",
         "synchronizedCount": "{count} selected for synchronization",
-        "unknownGame": "Steam game {id}"
+        "unknownGame": "Steam game {id}",
+        "syncCollections": "Copy Steam collections",
+        "syncCollectionsDescription": "Put games in the same collections as in Steam, and follow later changes. Nothing is changed in Steam."
       },
       "lutris": {
         "advancedSettings": "Advanced provider overlap",
@@ -774,6 +810,21 @@
         "registeredDisabled": "Registered, disabled",
         "registrationMissing": "Registration missing",
         "shortDescription": "HDR support for the virtual display path."
+      },
+      "xbox": {
+        "name": "Xbox",
+        "description": "Finds games installed by the Xbox app, including PC Game Pass.",
+        "autoSync": "Add installed games automatically",
+        "autoSyncDescription": "New Xbox games appear in the library after you install them.",
+        "removeUninstalled": "Remove uninstalled games automatically",
+        "removeUninstalledDescription": "Takes a game out of the library once it is uninstalled. Entries you added yourself stay.",
+        "catalog": "Offer Game Pass games to install",
+        "catalogDescription": "Downloads the list of PC Game Pass games from Microsoft about once a day. Nothing about your account is sent.",
+        "games": "Games to include ({count} installed)",
+        "noGames": "No games installed by the Xbox app were found.",
+        "synced": "Xbox games are up to date.",
+        "syncFailed": "Xbox games could not be refreshed.",
+        "statusFailed": "The Xbox library could not be read."
       }
     },
     "library": {
@@ -785,7 +836,9 @@
         "removePlaynite": "Remove Playnite entries",
         "showMore": "Show more",
         "tryAgain": "Try again",
-        "sources": "Manage sources"
+        "sources": "Manage sources",
+        "install": "Install games",
+        "collections": "Collections"
       },
       "alerts": {
         "unavailable": "Library unavailable"
@@ -875,6 +928,35 @@
         "grid": "Grid",
         "label": "Library view",
         "list": "List"
+      },
+      "collections": {
+        "label": "Collections",
+        "all": "All collections",
+        "none": "Not in a collection",
+        "titleOne": "Collections for {name}",
+        "titleMany": "Collections for {count} games",
+        "description": "Collections group your games here, on Home and in client apps that show them.",
+        "fromSteam": "From Steam",
+        "steamHint": "Collections copied from Steam are changed in Steam.",
+        "newLabel": "New collection",
+        "newPlaceholder": "For example, Couch co-op",
+        "tooLong": "Use {count} characters or fewer.",
+        "failed": "The collections could not be saved."
+      },
+      "install": {
+        "title": "Install games",
+        "description": "Games you can install on this PC. Your store opens there and asks where to put the game.",
+        "done": "Done",
+        "store": "Store",
+        "allStores": "All stores",
+        "action": "Install",
+        "actionLabel": "Install {name}",
+        "openedTitle": "{store} opened on the PC",
+        "openedBody": "Confirm there to start downloading {name}. It joins the library when it is ready.",
+        "empty": "Nothing to install. Turn on Steam or Xbox under Integrations if you expected games here.",
+        "more": "Showing {shown} of {total}. Search to narrow the list.",
+        "loadFailed": "The list of games could not be loaded.",
+        "failed": "The store could not be opened on the PC."
       }
     },
     "logs": {
@@ -1788,6 +1870,83 @@
         "wgc_pacing_smoothing": {
           "description": "Reduce visible pacing changes when Windows Graphics Capture is active.",
           "label": "Smooth Windows capture cadence"
+        },
+        "qsv_preset": {
+          "description": "Trade picture quality against encoding speed on Intel graphics. Slower choices look better but add delay."
+        },
+        "dd_snapshot_exclude_devices": {
+          "description": "Displays to leave out when the current layout is remembered, such as a dummy plug you do not want restored."
+        },
+        "fallback_mode": {
+          "description": "The size and refresh rate used when a client does not ask for one, written as WIDTHxHEIGHTxFPS."
+        },
+        "limit_framerate": {
+          "description": "Never capture or encode more frames than the client asked for. Turn it off only for testing."
+        },
+        "enable_input_only_mode": {
+          "description": "Let a device connect as a controller, keyboard or mouse without receiving a picture."
+        },
+        "forward_rumble": {
+          "description": "Pass vibration from the game to the controller in your hands."
+        },
+        "keybindings": {
+          "description": "Swap keys before they reach the PC, as pairs of virtual key codes. Useful for keys your client cannot send."
+        },
+        "keep_sink_default": {
+          "description": "Keep the streaming audio device as the PC’s default output during a stream, even if something changes it."
+        },
+        "auto_capture_sink": {
+          "description": "Pick the audio device to capture automatically when none is set."
+        },
+        "ignore_encoder_probe_failure": {
+          "description": "Try to stream even when the video encoder check fails. Use it only when you know the check is wrong."
+        },
+        "qsv_coder": {
+          "description": "How H.264 video is packed on Intel graphics. Automatic suits almost everyone."
+        },
+        "vt_coder": {
+          "description": "How H.264 video is packed on a Mac. Automatic suits almost everyone."
+        },
+        "vt_software": {
+          "description": "Whether a Mac may encode on the processor when its video hardware cannot be used."
+        },
+        "vt_realtime": {
+          "description": "Ask macOS to put low delay ahead of efficiency. Turning it off can cause late or dropped frames."
+        },
+        "enable_discovery": {
+          "description": "Announce this PC on your home network so clients can find it. When off, add the PC by its address."
+        },
+        "enable_pairing": {
+          "description": "Allow new devices to pair. Turn it off once all your devices are paired; paired ones keep working."
+        },
+        "hide_tray_controls": {
+          "description": "Remove the stream and restart controls from the system tray menu."
+        },
+        "envvar_compatibility_mode": {
+          "description": "Also set the older environment variable names that some scripts expect."
+        },
+        "vibeshine_file_state": {
+          "description": "Where sign-in tokens and notification state are stored. Change it only if you move the host’s data."
+        },
+        "realtime_stats_show_active_sessions": {
+          "description": "Show streams in progress on the statistics page."
+        },
+        "realtime_stats_show_host_stats": {
+          "description": "Show processor, graphics and memory use on the statistics page."
+        },
+        "realtime_stats_show_host_charts": {
+          "description": "Show host performance over time on the statistics page."
+        },
+        "realtime_stats_show_session_history": {
+          "description": "Show past streams on the statistics page."
+        },
+        "home_mode": {
+          "label": "What devices see first",
+          "description": "Choose whether a device connects to the Home screen, or picks a game before it connects."
+        },
+        "home_browser": {
+          "label": "Browser used for Home",
+          "description": "Leave blank to use Microsoft Edge, Chrome or Chromium, whichever is installed. Otherwise enter the full path to one of them."
         }
       },
       "integrations": {
@@ -2018,6 +2177,10 @@
         "everyday_compatibility": {
           "title": "Display compatibility",
           "description": "Override HDR requests or the capture method when troubleshooting."
+        },
+        "home_screen": {
+          "title": "Home screen",
+          "description": "The game picker a device sees when it connects."
         }
       },
       "loading": "Loading settings",
@@ -2203,13 +2366,19 @@
           "preserve": "@:config.virtual_display_scale_auto",
           "recommended": "@:config.virtual_display_scale_recommended"
         },
-        "unsupported_saved": "Unsupported saved value ({value})"
+        "unsupported_saved": "Unsupported saved value ({value})",
+        "home_mode": {
+          "only": "Home only · Recommended",
+          "first": "Home, followed by the game list",
+          "off": "The game list, without Home"
+        }
       },
       "placeholders": {
         "follow_client": "0 · Follow the client",
         "host_name": "Use this PC name",
         "refresh_rate": "120",
-        "resolution": "2560x1440"
+        "resolution": "2560x1440",
+        "home_browser": "Automatic"
       },
       "overrides": {
         "add": "Add resolution override",
@@ -2441,7 +2610,103 @@
         "automation": "Host automation settings →"
       },
       "game_library_links": "Game libraries",
-      "legacy_fec_zero": "The saved zero is ignored by the host. Choose 1–255% to set standard FEC."
+      "legacy_fec_zero": "The saved zero is ignored by the host. Choose 1–255% to set standard FEC.",
+      "level": {
+        "advanced": "Show advanced settings",
+        "advanced_hint": "Every host setting, for people who like to fine-tune.",
+        "back": "Back to simple settings",
+        "changed_in_advanced": "Set up in advanced settings"
+      },
+      "simple": {
+        "title": "The settings most people need",
+        "description": "Press ? next to a setting to see what it does and when to change it.",
+        "recommended": "Recommended: {state}",
+        "on": "on",
+        "off": "off",
+        "use_recommended": "Use recommended settings",
+        "all_recommended": "You are using the recommended settings.",
+        "groups": {
+          "games": "Games",
+          "picture": "Picture",
+          "sound_controls": "Sound and controllers",
+          "access": "Playing away from home"
+        },
+        "virtual_unavailable": "This PC does not have a working virtual screen, so this stays off.",
+        "devices": {
+          "title": "Set up each device",
+          "description": "Give your handheld, TV or phone its own picture settings. They apply on their own when that device connects.",
+          "action": "Open devices"
+        },
+        "items": {
+          "start_home": {
+            "label": "Start on the Home screen",
+            "summary": "Connect once, then pick and switch games without ending the stream.",
+            "what": "Your device connects to a full-screen game picker on this PC. Pick a game and it starts at your device’s resolution. When you quit the game you are back at Home, still connected.",
+            "when": "Turn this off if you prefer to choose a game on your device before you connect. Home needs Microsoft Edge, Chrome or Chromium on this PC."
+          },
+          "steam_library": {
+            "label": "Add my Steam games",
+            "summary": "Installed Steam games appear here on their own.",
+            "what": "New Steam games are added after you install them, and removed after you uninstall them.",
+            "when": "Turn this off if you want to add each game yourself. Games already in the library stay there."
+          },
+          "steam_collections": {
+            "label": "Copy my Steam collections",
+            "summary": "Your Steam collections are kept up to date here.",
+            "what": "Groups you made in Steam, such as “Co-op” or “Backlog”, are copied here and follow later changes in Steam. Nothing is changed in Steam.",
+            "when": "Turn this off if you only want the collections you make here."
+          },
+          "xbox_library": {
+            "label": "Add my Xbox games",
+            "summary": "Installed Xbox and Game Pass games appear here on their own.",
+            "what": "Finds games installed by the Xbox app and lets you start them, group them and install more from Game Pass. To list games you can install, this PC downloads the Game Pass catalog from Microsoft about once a day.",
+            "when": "Leave this off if you do not use the Xbox app."
+          },
+          "match_screen": {
+            "label": "Fit the picture to my device",
+            "summary": "Games run at your device’s own resolution and refresh rate.",
+            "what": "This PC creates a virtual screen that matches the device you connect with, so nothing is stretched or cut off.",
+            "when": "Turn this off to stream one of the PC’s real monitors as it is, or if a game will not show up on the virtual screen."
+          },
+          "private_screen": {
+            "label": "Turn off this PC’s monitor while I play",
+            "summary": "Nobody at the PC sees your game, and it saves power.",
+            "what": "Only the virtual screen stays on during a stream. Your monitors come back when it ends.",
+            "when": "Turn this off if someone else watches the PC’s screen, or if a monitor does not come back on properly."
+          },
+          "hdr": {
+            "label": "Use HDR when my device supports it",
+            "summary": "Brighter highlights and richer color on HDR screens.",
+            "what": "HDR is switched on for the stream when your device asks for it, and left alone otherwise.",
+            "when": "Turn this off if colors look washed out or too dark on your device."
+          },
+          "smooth_motion": {
+            "label": "Smoother motion",
+            "summary": "Keeps frames evenly spaced so movement looks steady.",
+            "what": "The virtual screen refreshes faster than the stream, so each frame is sent as soon as it is ready. Your stream’s frame rate stays the same.",
+            "when": "Turn this off if a game runs at the wrong speed, or if your graphics card is struggling."
+          },
+          "sound": {
+            "label": "Play sound on my device",
+            "summary": "Game sound is sent along with the picture.",
+            "what": "You hear the game on the device you are holding, or on headphones connected to it.",
+            "when": "Turn this off if you want the sound to stay at the PC."
+          },
+          "controller": {
+            "label": "Allow controllers",
+            "summary": "Controllers connected to your device work in games.",
+            "what": "This PC creates a matching controller for each one you connect, including the controls built into a handheld.",
+            "when": "Turn this off only if a game gets confused by a second controller."
+          },
+          "play_away": {
+            "label": "Set up my router for playing away from home",
+            "summary": "Asks your router to let your devices reach this PC over the internet.",
+            "what": "Uses a router feature called UPnP to open the ports streaming needs. Only devices you have paired can start a stream.",
+            "when": "Turn this on only if you play outside your home and do not use a VPN such as Tailscale, which is the safer choice.",
+            "warning": "This PC becomes reachable from the internet. Use a strong password for these settings."
+          }
+        }
+      }
     },
     "api_tokens": {
       "active": {
@@ -2563,6 +2828,71 @@
     "system": {
       "host_status_unavailable": "Host status is temporarily unavailable.",
       "unreachable": "Unable to reach Vibepollo."
+    },
+    "help": {
+      "about": "What is “{topic}”?",
+      "what": "What it does",
+      "when": "When to change it"
+    },
+    "home": {
+      "title": "Home",
+      "tabs": "Home sections",
+      "games": "Games",
+      "search": "Search games",
+      "all": "All",
+      "collections": "Collections",
+      "loading": "Loading your games…",
+      "starting": "Starting {name}…",
+      "empty": "No games yet. Add them in Vibepollo’s settings on this PC, or turn on your Steam or Xbox library there.",
+      "no_match": "No games match.",
+      "expired": {
+        "title": "This Home window has expired",
+        "body": "Close this window, then open Home again from your device."
+      },
+      "failed": {
+        "title": "Home cannot reach Vibepollo on this PC",
+        "body": "It keeps trying and will continue on its own."
+      },
+      "error": {
+        "generic": "That did not work. Try again."
+      },
+      "running": {
+        "label": "Now playing",
+        "back": "Back to game",
+        "quit": "Quit game"
+      },
+      "quit": {
+        "title": "Quit {name}?",
+        "body": "Save first. Anything the game has not saved is lost. You stay connected."
+      },
+      "store": {
+        "steam": "Steam",
+        "xbox": "Xbox"
+      },
+      "install": {
+        "tab": "Install",
+        "now": "Installing now",
+        "paused": "Paused",
+        "waiting": "Waiting",
+        "loading": "Looking for games you can install…",
+        "empty": "Nothing to install. Every game found in your libraries is already on this PC.",
+        "title": "Install {name}?",
+        "body": "{store} opens on this PC and asks where to put the game. Use your controller or mouse to confirm.",
+        "confirm": "Open {store}",
+        "opened": "{store} is asking where to install {name}. Come back here to follow the download."
+      },
+      "keyboard": {
+        "label": "On-screen keyboard",
+        "space": "Space",
+        "delete": "Delete",
+        "done": "Done"
+      },
+      "hint": {
+        "select": "Select",
+        "back": "Back",
+        "search": "Search",
+        "tab": "Games / Install"
+      }
     }
   },
   "sessions": {
