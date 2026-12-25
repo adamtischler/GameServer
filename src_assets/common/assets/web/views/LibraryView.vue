@@ -4,6 +4,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
+import CollectionsDialog from '@/components/library/CollectionsDialog.vue';
+import InstallGamesDialog from '@/components/library/InstallGamesDialog.vue';
 import { useSystemStore } from '@/stores/system';
 import { ApiError, apiGet, apiPatch, apiPost } from '@/api/client';
 import {
@@ -25,10 +27,11 @@ import {
   fetchApps,
   type AppRecord,
 } from '@/services/apps';
+import { allCollections, appCollections } from '@/utils/collections';
 
 type ViewMode = 'grid' | 'list';
 type SortMode = 'name' | 'name-desc' | 'source';
-type AppProvider = 'playnite' | 'steam' | 'lutris';
+type AppProvider = 'playnite' | 'steam' | 'lutris' | 'xbox';
 
 interface ProviderInfo {
   id: AppProvider;
@@ -37,6 +40,7 @@ interface ProviderInfo {
 }
 
 const PAGE_SIZE = 72;
+const UNGROUPED = '\u0000none';
 const VIEW_STORAGE_KEY = 'vibepollo.library.view';
 const validSortModes = new Set<SortMode>(['name', 'name-desc', 'source']);
 
@@ -62,6 +66,7 @@ const loading = ref(true);
 const error = ref('');
 const search = ref(queryValue(route.query.q));
 const sort = ref<SortMode>(parseSort(route.query.sort));
+const collectionFilter = ref(queryValue(route.query.collection));
 const viewMode = ref<ViewMode>(readStoredView());
 const renderLimit = ref(PAGE_SIZE);
 const selectedUuids = ref(new Set<string>());
@@ -80,6 +85,9 @@ const purgePlayniteOpen = ref(false);
 const purgePlayniteBusy = ref(false);
 const purgePlayniteError = ref('');
 const purgePlayniteRemoved = ref<number | null>(null);
+const collectionsOpen = ref(false);
+const collectionTargets = ref<AppRecord[]>([]);
+const installOpen = ref(false);
 let queryTimer: number | undefined;
 let observer: IntersectionObserver | undefined;
 
@@ -126,6 +134,9 @@ function providerInfo(app: AppRecord): ProviderInfo | null {
   }
   if (typeof app['lutris-id'] === 'string' && app['lutris-id'].trim()) {
     return { id: 'lutris', name: 'Lutris', managed: app['lutris-managed'] === 'auto' };
+  }
+  if (typeof app['xbox-id'] === 'string' && app['xbox-id'].trim()) {
+    return { id: 'xbox', name: 'Xbox', managed: app['xbox-managed'] === 'auto' };
   }
   return null;
 }
@@ -177,6 +188,7 @@ function searchSummary(app: AppRecord): string {
     app['lutris-id'],
     app['steam-install-dir'],
     app['lutris-directory'],
+    ...appCollections(app),
   ]
     .filter((value): value is string => typeof value === 'string' && Boolean(value.trim()))
     .join(' ');
@@ -207,11 +219,22 @@ function serviceError(cause: unknown, fallbackKey: string): string {
   return cause instanceof Error ? cause.message : t(fallbackKey);
 }
 
+const collectionNames = computed(() => allCollections(apps.value, locale.value));
+
+function inChosenCollection(app: AppRecord): boolean {
+  if (!collectionFilter.value) return true;
+  const names = appCollections(app);
+  return collectionFilter.value === UNGROUPED
+    ? names.length === 0
+    : names.includes(collectionFilter.value);
+}
+
 const filteredApps = computed(() => {
   const query = search.value.trim().toLocaleLowerCase(locale.value);
   const candidates = apps.value
     .map((app, sourceIndex) => ({ app, sourceIndex }))
     .filter(({ app }) => {
+      if (!inChosenCollection(app)) return false;
       if (!query) return true;
       return `${displayName(app)} ${searchSummary(app)}`
         .toLocaleLowerCase(locale.value)
@@ -259,6 +282,8 @@ function syncQuery(): void {
   else delete query.q;
   if (sort.value !== 'name') query.sort = sort.value;
   else delete query.sort;
+  if (collectionFilter.value) query.collection = collectionFilter.value;
+  else delete query.collection;
   void router.replace({ query });
 }
 
@@ -279,6 +304,13 @@ async function load(silent = false): Promise<void> {
     failedCovers.value = new Set();
     const liveIds = new Set(apps.value.map(appUuid).filter(Boolean));
     selectedUuids.value = new Set([...selectedUuids.value].filter((uuid) => liveIds.has(uuid)));
+    // The chosen collection may have just lost its last game.
+    if (
+      collectionFilter.value &&
+      collectionFilter.value !== UNGROUPED &&
+      !collectionNames.value.includes(collectionFilter.value)
+    )
+      collectionFilter.value = '';
     if (!liveIds.has(focusedUuid.value))
       focusedUuid.value = appUuid(apps.value[0] ?? ({} as AppRecord));
   } catch (cause) {
@@ -454,6 +486,17 @@ function closeContextMenu(): void {
   if (returnTo) focusItem(returnTo);
 }
 
+function editCollections(): void {
+  contextUuid.value = '';
+  collectionTargets.value = apps.value.filter((app) => selectedUuids.value.has(appUuid(app)));
+  collectionsOpen.value = collectionTargets.value.length > 0;
+}
+
+async function onCollectionsSaved(): Promise<void> {
+  clearSelection();
+  await load(true);
+}
+
 function requestDelete(app: AppRecord): void {
   contextUuid.value = '';
   deleteTarget.value = app;
@@ -527,19 +570,20 @@ function onDocumentPointerDown(event: PointerEvent): void {
   }
 }
 
-watch([search, sort], () => {
+watch([search, sort, collectionFilter], () => {
   renderLimit.value = PAGE_SIZE;
   window.clearTimeout(queryTimer);
   queryTimer = window.setTimeout(syncQuery, 120);
 });
 
 watch(
-  () => [route.query.q, route.query.sort],
-  ([query, sortQuery]) => {
+  () => [route.query.q, route.query.sort, route.query.collection],
+  ([query, sortQuery, collectionQuery]) => {
     const nextSearch = queryValue(query);
     const nextSort = parseSort(sortQuery);
     if (nextSearch !== search.value) search.value = nextSearch;
     if (nextSort !== sort.value) sort.value = nextSort;
+    collectionFilter.value = queryValue(collectionQuery);
   },
 );
 
@@ -550,7 +594,13 @@ watch(loadMoreSentinel, (current, previous) => {
 
 onMounted(() => {
   refreshTimer = window.setInterval(() => {
-    if (!document.hidden && !deleteBusy.value && !librarySetupOpen.value) void load(true);
+    if (
+      !document.hidden &&
+      !deleteBusy.value &&
+      !librarySetupOpen.value &&
+      !collectionsOpen.value
+    )
+      void load(true);
   }, 5000);
   if ('IntersectionObserver' in window) {
     observer = new IntersectionObserver(
@@ -602,6 +652,11 @@ function libraryRequest(
           icon="integrations"
           :label="libraryConfigured ? 'Library manager settings' : 'Setup Game Library Integration'"
           @click="librarySetupOpen = true"
+        />
+        <AppButton
+          icon="download"
+          :label="t('ui.library.actions.install')"
+          @click="installOpen = true"
         />
         <RouterLink class="button button--secondary" to="/integrations"
           ><UiIcon name="integrations" />{{ t('ui.library.actions.sources') }}</RouterLink
@@ -664,6 +719,19 @@ function libraryRequest(
         />
       </label>
 
+      <label v-if="collectionNames.length" class="library-sort">
+        <span class="vs-sr-only">{{ t('ui.library.collections.label') }}</span>
+        <select
+          v-model="collectionFilter"
+          class="vs-select"
+          :aria-label="t('ui.library.collections.label')"
+        >
+          <option value="">{{ t('ui.library.collections.all') }}</option>
+          <option v-for="name in collectionNames" :key="name" :value="name">{{ name }}</option>
+          <option :value="UNGROUPED">{{ t('ui.library.collections.none') }}</option>
+        </select>
+      </label>
+
       <label class="library-sort">
         <span class="vs-sr-only">{{ t('ui.library.sort.label') }}</span>
         <select v-model="sort" class="vs-select" :aria-label="t('ui.library.sort.label')">
@@ -708,6 +776,12 @@ function libraryRequest(
       <span>{{ t('ui.library.selection.escapeHint') }}</span>
       <AppButton
         size="compact"
+        icon="library"
+        :label="t('ui.library.actions.collections')"
+        @click="editCollections"
+      />
+      <AppButton
+        size="compact"
         variant="tertiary"
         :label="t('ui.library.selection.clear')"
         @click="clearSelection"
@@ -745,12 +819,16 @@ function libraryRequest(
     <EmptyState
       v-else-if="!filteredApps.length && !error"
       :title="t('ui.library.empty.noMatchTitle')"
-      :description="t('ui.library.empty.noMatchDescription', { search })"
+      :description="t('ui.library.empty.noMatchDescription', { search: search || t('ui.library.collections.none') })"
       icon="search"
       compact
     >
       <template #actions>
-        <AppButton variant="secondary" :label="t('ui.library.search.clear')" @click="search = ''" />
+        <AppButton
+          variant="secondary"
+          :label="t('ui.library.search.clear')"
+          @click="((search = ''), (collectionFilter = ''))"
+        />
       </template>
     </EmptyState>
 
@@ -849,6 +927,12 @@ function libraryRequest(
                     d="M21.231 18.89c-1.293 3.243-5.218 5.232-9.446 5.105C5.3 23.993 0 18.48 0 11.906S5.276.001 11.785.001c1.793 0 3.493.406 5.015 1.13.081-.177.271-.544.451-.557.238-.017.374.137.526.309.154.172.46.429.46.429s1.393-.481 2.955.377c1.563.858 1.783 1.116 2.09 1.716.152.301.195.829.2 1.282a.796.796 0 0 0-.07-.003c-.496 0-.96.455-.96 1.08 0 .263.082.496.215.678l-.01.007a1.505 1.505 0 0 0-.132.01 18.704 18.704 0 0 0-.389-.142 2.53 2.53 0 0 1-.82-.472 1.402 1.402 0 0 0-1.196-2.112c-.383 0-.73.156-.982.41-.472-.271-1.174-.482-2.527-.565l-.407-.011c-2.282.012-3.611.279-5.979 1.301-.603.283-1.206.615-1.785 1.001-.423.3-.639.67-.709 1.137a1.326 1.326 0 0 0 1.23 1.373h.042c1.27.06 2.039 1.99 2.063 2.497.004.05.004.023.003.08-.032.727-.37 1.267-1.088 1.246a1.231 1.231 0 0 1-.976-.494c-.063-.077-.103-.172-.159-.254-.666-1.081-1.732-1.36-2.771-1.523-.438-.068-1.073-.122-1.31.25a8.28 8.28 0 0 0-.577 3.063c-.02 5.036 4.041 9.118 9.026 9.118 2.575 0 5.349-.952 6.993-2.7-1.772 1.473-4.66 1.941-6.027 1.941-4.302 0-7.818-3.232-7.818-7.578 0-1.276.288-2.396.814-3.36.495.183.947.483 1.28 1.022l.013.021c.064.092.111.197.182.284.424.524.881.658 1.342.68h.01c.43.013.768-.12 1.024-.342.347-.3.55-.79.577-1.382v-.014c.002-.085 0-.053-.004-.112-.024-.376-.333-1.318-.906-2.027-.266-.331-.587-.607-.95-.774l.12-.074c.756-.457 2.364-.977 4.592-.638 1.13.173 2.055.419 3.483.879 1.657.534 2.579 1.279 3.854 1.427.15.017.301.018.45.003.41 1.129.634 2.35.634 3.621 0 2.068-.59 3.995-1.611 5.62Zm1.947-12.274s-.115.201-.364.322c-.103.05-.282-.075-.45.1-.359.726.516 1.332.923 1.315.408-.017.73-.432.712-.793-.017-.558-.82-.944-.82-.944Zm.234-1.432c.255 0 .462.26.462.58 0 .32-.207.58-.462.58-.254 0-.46-.26-.46-.58 0-.32.206-.58.46-.58Zm-3.292-.951c.492 0 .89.403.89.9a.895.895 0 0 1-.89.898.895.895 0 0 1-.89-.899c0-.496.399-.899.89-.899Z"
                   />
                 </svg>
+                <UiIcon
+                  v-else-if="providerInfo(app)?.id === 'xbox'"
+                  name="gamepad"
+                  :size="16"
+                  aria-hidden="true"
+                />
                 <svg v-else viewBox="0 0 1024 1024" aria-hidden="true">
                   <path
                     d="M966.686 623.899c-9.773-81.666-29.323-161.25-54.514-239.447-13.759-42.709-30.419-84.189-56.091-121.452-31.701-46.014-74.789-72.958-130.812-78.579-29.631-2.973-57.785 4.118-85.677 12.35-61.172 18.056-123.359 25.124-186.493 14.903-30.919-5.006-61.308-13.526-91.743-21.225-76.445-19.338-145.323 4.995-191.165 69.261-11.441 16.04-21.194 33.543-29.78 51.312-25.091 51.925-40.443 107.249-54.53 162.924-18.822 74.393-33.019 149.491-33.664 226.571 0 7.184-.342 14.386.061 21.547 1.557 27.727 4.354 55.289 16.045 80.97 15.334 33.68 45.905 46.725 79.471 31.198 18.291-8.461 36.293-19.857 50.766-33.743 24.597-23.598 46.616-49.934 69.125-75.64 17.934-20.481 39.086-35.301 66.115-40.203 15.779-2.862 31.802-6.006 47.736-6.118 87.888-.62 175.783-.602 263.673-.278 51.4.189 93.314 19.382 124.091 62.134 12.518 17.388 27.83 32.889 42.78 48.371 18.598 19.259 38.974 36.431 64.412 46.39 32.967 12.907 62.547 1.677 77.882-30.198 3.965-8.242 6.963-17.122 9.155-26.017 12.67-51.446 9.346-103.373 3.158-155.081ZM315.471 527.643c-44.289.213-80.733-36.32-80.847-81.045-.115-45.048 35.472-81.194 80.197-81.458 44.521-.263 80.718 35.897 80.884 80.801.166 44.73-35.932 81.488-80.234 81.702Zm393.386-208.342c21.859.06 39.486 17.884 39.471 39.91-.015 22.133-17.489 39.677-39.523 39.682-22.045.005-39.456-17.53-39.444-39.724.011-22.044 17.728-39.928 39.496-39.868ZM622.269 486.36c-21.542.085-39.7-18.08-39.808-39.822-.108-21.888 17.617-39.622 39.62-39.641 22.066-.018 39.759 17.552 39.718 39.442-.041 21.866-17.89 39.936-39.53 40.021Zm86.698 86.973c-21.823.096-39.537-17.668-39.611-39.721-.074-22.079 17.523-39.992 39.338-40.044 21.715-.052 39.597 17.908 39.645 39.816.047 22.093-17.456 39.853-39.372 39.949Zm86.785-86.971c-21.764.155-39.671-17.882-39.651-39.938.021-22.15 17.628-39.639 39.793-39.525 22.091.114 39.527 17.993 39.155 40.152-.363 21.682-17.833 39.158-39.297 39.311Z"
@@ -905,6 +989,14 @@ function libraryRequest(
               role="menuitem"
               size="compact"
               variant="tertiary"
+              icon="library"
+              :label="t('ui.library.actions.collections')"
+              @click="editCollections"
+            />
+            <AppButton
+              role="menuitem"
+              size="compact"
+              variant="tertiary"
               icon="trash"
               :label="t('_common.delete')"
               @click="requestDelete(app)"
@@ -929,6 +1021,14 @@ function libraryRequest(
         />
       </div>
     </template>
+
+    <CollectionsDialog
+      v-model:open="collectionsOpen"
+      :apps="collectionTargets"
+      :library="apps"
+      @saved="onCollectionsSaved"
+    />
+    <InstallGamesDialog v-model:open="installOpen" @installed="load(true)" />
 
     <ConfirmDialog
       v-model:open="deleteOpen"

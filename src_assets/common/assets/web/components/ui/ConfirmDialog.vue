@@ -30,6 +30,8 @@ const props = withDefaults(
     busyLabel?: string;
     closeOnBackdrop?: boolean;
     closeOnConfirm?: boolean;
+    /** For dialogs that only show something and have nothing to cancel. */
+    hideCancel?: boolean;
     initialFocus?: 'cancel' | 'confirm' | 'dialog';
   }>(),
   {
@@ -37,6 +39,7 @@ const props = withDefaults(
     busy: false,
     closeOnBackdrop: true,
     closeOnConfirm: true,
+    hideCancel: false,
     initialFocus: 'cancel',
   },
 );
@@ -197,6 +200,7 @@ onBeforeUnmount(() => hideDialog(false));
         <div v-if="$slots.default" class="vs-dialog__body"><slot /></div>
         <div class="vs-dialog__actions">
           <AppButton
+            v-if="!hideCancel"
             ref="cancelButton"
             variant="secondary"
             :label="cancelLabel || t('_common.cancel')"

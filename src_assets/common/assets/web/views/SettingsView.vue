@@ -19,6 +19,7 @@ import DisplayModeOverrides from '@/components/settings/DisplayModeOverrides.vue
 import DisplayRecoverySettings from '@/components/settings/DisplayRecoverySettings.vue';
 import GlobalPrepCommands from '@/components/settings/GlobalPrepCommands.vue';
 import ServerCommands from '@/components/settings/ServerCommands.vue';
+import SimpleSettings from '@/components/settings/SimpleSettings.vue';
 import SettingsIntegrationPath from '@/components/settings/SettingsIntegrationPath.vue';
 import {
   SettingRow,
@@ -47,6 +48,11 @@ import {
   type SettingsOption,
   type SettingsVisibility,
 } from '@/configs/settingsSchema';
+import {
+  parseSettingsLevel,
+  SETTINGS_LEVEL_STORAGE_KEY,
+  type SettingsLevel,
+} from '@/configs/simpleSettings';
 import { serializeCommandRows, serializeServerCommandRows } from '@/utils/v2Parity';
 
 const { locale, t, te } = useI18n();
@@ -325,6 +331,39 @@ const category = computed(
 );
 
 const isSearching = computed(() => search.value.trim().length > 0);
+
+function readSettingsLevel(): SettingsLevel {
+  try {
+    return parseSettingsLevel(window.localStorage.getItem(SETTINGS_LEVEL_STORAGE_KEY));
+  } catch {
+    return 'simple';
+  }
+}
+
+const settingsLevel = ref<SettingsLevel>(readSettingsLevel());
+// Search results and links to one setting always open the full list, without
+// changing which view the user normally sees.
+const showSimple = computed(
+  () =>
+    settingsLevel.value === 'simple' &&
+    !isSearching.value &&
+    !route.query.category &&
+    !route.hash.startsWith('#setting'),
+);
+
+function setAdvanced(event: Event): void {
+  const advanced = (event.target as HTMLInputElement).checked;
+  settingsLevel.value = advanced ? 'advanced' : 'simple';
+  try {
+    window.localStorage.setItem(SETTINGS_LEVEL_STORAGE_KEY, settingsLevel.value);
+  } catch {
+    // Private browsing can block storage; the choice still applies to this visit.
+  }
+  if (!advanced) {
+    search.value = '';
+    void router.push({ query: {}, hash: '' });
+  }
+}
 const everydayLibraryDestinations = computed(() =>
   settingsDestinations
     .filter(
@@ -814,6 +853,8 @@ async function load(): Promise<void> {
       Object.fromEntries(Object.entries(response).filter(([key]) => key !== 'status')),
     );
     const defaults = { ...settingsDefaults };
+    // Linux hosts always read the Steam library.
+    if (metadata.platform === 'linux') defaults.steam_enabled = true;
     const buildNumber = Number(metadata.windows_build_number ?? 0);
     const majorVersion = Number(metadata.windows_major_version ?? 0);
     if (
@@ -1096,9 +1137,38 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload));
       <StatusBadge v-if="isDirty" tone="warning">
         {{ t('ui.settings.unsaved_short', { count: dirtyKeys.length }) }}
       </StatusBadge>
+      <label class="settings-level" :title="t('ui.settings.level.advanced_hint')">
+        <span>{{ t('ui.settings.level.advanced') }}</span>
+        <span class="vs-switch">
+          <input
+            type="checkbox"
+            role="switch"
+            :aria-label="t('ui.settings.level.advanced')"
+            :checked="!showSimple"
+            @change="setAdvanced"
+          />
+          <span class="vs-switch__track" aria-hidden="true" />
+        </span>
+      </label>
     </div>
 
-    <div class="settings-layout">
+    <template v-if="showSimple">
+      <div
+        v-if="loading"
+        class="settings-group vs-settings-group"
+        :aria-label="t('ui.settings.loading')"
+      >
+        <LoadingSkeleton v-for="index in 6" :key="index" height="64px" />
+      </div>
+      <SimpleSettings
+        v-else-if="configLoaded"
+        :values="values"
+        :platform="hostPlatform"
+        :virtual-display-usable="!virtualDisplayUnavailable"
+        @change="Object.assign(values, $event)"
+      />
+    </template>
+    <div v-else class="settings-layout">
       <label class="settings-category-picker">
         <span>{{ t('ui.settings.categories_label') }}</span>
         <select
@@ -1606,6 +1676,15 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload));
   align-items: center;
   gap: var(--vs-space-12);
   margin: var(--vs-space-24) 0;
+}
+
+.settings-level {
+  display: flex;
+  align-items: center;
+  gap: var(--vs-space-12);
+  margin-inline-start: auto;
+  color: var(--vs-color-text-secondary);
+  cursor: pointer;
 }
 
 .search-field {

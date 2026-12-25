@@ -10,13 +10,19 @@ const system = useSystemStore();
 const baseUrl = import.meta.env.BASE_URL;
 const { t } = useI18n();
 
+// Home is a page of its own that signs itself in; see services/home.ts.
+const isHome = /\/home\/?$/.test(window.location.pathname);
+
 onMounted(() => {
+  if (isHome) return;
   void system.initialize();
 });
 </script>
 
 <template>
-  <div v-if="system.booting" class="boot-screen" role="status" aria-live="polite">
+  <RouterView v-if="isHome" />
+
+  <div v-else-if="system.booting" class="boot-screen" role="status" aria-live="polite">
     <img :src="`${baseUrl}images/logo-apollo-45.png`" alt="" width="45" height="45" />
     <div>
       <strong>Vibepollo</strong>

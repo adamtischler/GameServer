@@ -9,6 +9,8 @@ type HostFixture = {
 };
 
 async function installHost(page: Page, options: HostFixture = {}) {
+  // These checks cover the full editors behind "Show all options".
+  await page.addInitScript(() => localStorage.setItem('vibepollo.settings.level', 'advanced'));
   const platform = options.platform ?? 'linux';
   const config = {
     capture: 'kms',

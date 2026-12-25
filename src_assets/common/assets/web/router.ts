@@ -5,6 +5,7 @@ const ApplicationView = () => import('@/views/ApplicationView.vue');
 const ApiTokensView = () => import('@/views/ApiTokensView.vue');
 const BrowserStreamView = () => import('@/views/BrowserStreamView.vue');
 const DevicesView = () => import('@/views/DevicesView.vue');
+const HomeView = () => import('@/views/HomeView.vue');
 const IntegrationsView = () => import('@/views/IntegrationsView.vue');
 const LibraryView = () => import('@/views/LibraryView.vue');
 const LogsView = () => import('@/views/LogsView.vue');
@@ -50,6 +51,14 @@ const router = createRouter({
       name: 'application',
       component: ApplicationView,
       meta: { titleKey: 'ui.application.page.fallbackTitle' },
+    },
+    {
+      // Shown full screen on the host during a stream. App.vue renders it
+      // without the shell or the web login.
+      path: '/home',
+      name: 'home',
+      component: HomeView,
+      meta: { titleKey: 'ui.home.title' },
     },
     {
       path: '/devices',
