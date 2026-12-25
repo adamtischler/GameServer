@@ -525,19 +525,19 @@ namespace platf {
       if (group) {
         if (!session_command && !working_dir.empty()) {
           auto start = v2::process_start_dir(v2::filesystem::path(working_dir.string()));
-          auto proc = v2::process(exec, exe_path, args, start, stdio, env_init, bp::detail::posix_group_initer {group});
+          auto proc = v2::process(exec, exe_path, args, start, stdio, env_init, bp::detail::signal_mask_initer {}, bp::detail::posix_group_initer {group});
           return bp::child(std::move(proc));
         }
-        auto proc = v2::process(exec, exe_path, args, stdio, env_init, bp::detail::posix_group_initer {group});
+        auto proc = v2::process(exec, exe_path, args, stdio, env_init, bp::detail::signal_mask_initer {}, bp::detail::posix_group_initer {group});
         return bp::child(std::move(proc));
       }
 #endif
       if (!session_command && !working_dir.empty()) {
         auto start = v2::process_start_dir(v2::filesystem::path(working_dir.string()));
-        auto proc = v2::process(exec, exe_path, args, start, stdio, env_init);
+        auto proc = v2::process(exec, exe_path, args, start, stdio, env_init, bp::detail::signal_mask_initer {});
         return bp::child(std::move(proc));
       }
-      auto proc = v2::process(exec, exe_path, args, stdio, env_init);
+      auto proc = v2::process(exec, exe_path, args, stdio, env_init, bp::detail::signal_mask_initer {});
       return bp::child(std::move(proc));
     } catch (const std::system_error &e) {
       ec = e.code();
